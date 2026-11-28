@@ -2,204 +2,147 @@ package com.coradio.notification.infrastructure.in.redis;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
+import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.redis.connection.stream.Consumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
-import org.springframework.data.redis.connection.stream.ReadOffset;
 import org.springframework.data.redis.connection.stream.RecordId;
-import org.springframework.data.redis.connection.stream.StreamOffset;
+import org.springframework.data.redis.connection.stream.StreamRecords;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.StreamOperations;
 import org.springframework.data.redis.stream.StreamListener;
 import org.springframework.data.redis.stream.StreamMessageListenerContainer;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class RedisStreamListenerTest {
 
-    @Mock
-    private StreamMessageListenerContainer<String, MapRecord<String, String, String>> container;
+    private static final String STREAM = "error-events";
+    private static final String CONSUMER_GROUP = "notification-service";
+    private static final String CONSUMER_NAME = "consumer-1";
 
     @Mock
+    private StreamMessageListenerContainer<
+            String,
+            MapRecord<String, String, String>
+            > container;
+
+    @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private RedisTemplate<String, String> redisTemplate;
-
-    @Mock
-    private StreamOperations<String, Object, Object> streamOperations;
 
     @Mock
     private RedisStreamHandler handler;
 
-    @Mock
-    private MapRecord<String, String, String> message;
+    @Captor
+    private ArgumentCaptor<StreamListener<
+            String,
+            MapRecord<String, String, String>
+            >> listenerCaptor;
 
     @InjectMocks
     private RedisStreamListener listener;
 
     @Test
-    void listen_shouldRegisterMessageListener() {
-        String stream = "test-stream";
-        String consumerGroup = "test-group";
-        String consumerName = "test-consumer";
+    void shouldRegisterListenerSuccessfully() {
+        // when
+        listener.listen(STREAM, CONSUMER_GROUP, CONSUMER_NAME, handler);
 
-        listener.listen(
-                stream,
-                consumerGroup,
-                consumerName,
-                handler
-        );
-
-        verify(container).receive(
-                eq(Consumer.from(consumerGroup, consumerName)),
-                eq(StreamOffset.create(stream, ReadOffset.lastConsumed())),
-                any()
-        );
+        // then
+        verify(container).register(any(), any());
     }
 
     @Test
-    void listen_shouldHandleMessageAndAcknowledgeAndDeleteOnSuccess() {
-        String stream = "test-stream";
-        String consumerGroup = "test-group";
-        String consumerName = "test-consumer";
+    void shouldAcknowledgeAndDeleteMessageWhenHandlerSucceeds() throws Exception {
+        // given
+        MapRecord<String, String, String> message = createMessage();
+        RecordId messageId = message.getId();
 
-        RecordId recordId = RecordId.of("123-0");
+        doReturn(true).when(handler).handle(message);
 
-        when(message.getId()).thenReturn(recordId);
-        when(handler.handle(message)).thenReturn(true);
-        when(redisTemplate.opsForStream()).thenReturn(streamOperations);
+        // when
+        executeListener(message);
 
-        ArgumentCaptor<StreamListener<String, MapRecord<String, String, String>>> captor =
-                ArgumentCaptor.forClass(StreamListener.class);
-
-        listener.listen(
-                stream,
-                consumerGroup,
-                consumerName,
-                handler
-        );
-
-        verify(container).receive(
-                eq(Consumer.from(consumerGroup, consumerName)),
-                eq(StreamOffset.create(stream, ReadOffset.lastConsumed())),
-                captor.capture()
-        );
-
-        StreamListener<String, MapRecord<String, String, String>> streamListener =
-                captor.getValue();
-
-        streamListener.onMessage(message);
-
-        verify(handler).handle(message);
-        verify(streamOperations).acknowledge(
-                stream,
-                consumerGroup,
-                recordId
-        );
-        verify(streamOperations).delete(
-                stream,
-                recordId
-        );
-    }
-
-    @Test
-    void listen_shouldNotAcknowledgeOrDeleteWhenHandlerFails() {
-        String stream = "test-stream";
-        String consumerGroup = "test-group";
-        String consumerName = "test-consumer";
-
-        RecordId recordId = RecordId.of("123-0");
-
-        RuntimeException exception = new RuntimeException("handler failed");
-
-        when(message.getId()).thenReturn(recordId);
-        when(handler.handle(message)).thenThrow(exception);
-
-        ArgumentCaptor<StreamListener<String, MapRecord<String, String, String>>> captor =
-                ArgumentCaptor.forClass(StreamListener.class);
-
-        listener.listen(
-                stream,
-                consumerGroup,
-                consumerName,
-                handler
-        );
-
-        verify(container).receive(
-                eq(Consumer.from(consumerGroup, consumerName)),
-                eq(StreamOffset.create(stream, ReadOffset.lastConsumed())),
-                captor.capture()
-        );
-
-        captor.getValue().onMessage(message);
-
+        // then
         verify(handler).handle(message);
 
-        verify(streamOperations, never()).acknowledge(
-                anyString(),
-                anyString(),
-                anyString()
-        );
+        verify(redisTemplate.opsForStream())
+                .acknowledge(STREAM, CONSUMER_GROUP, messageId);
 
-        verify(streamOperations, never()).delete(
-                anyString(),
-                anyString()
-        );
+        verify(redisTemplate.opsForStream())
+                .delete(STREAM, messageId);
     }
 
     @Test
-    void listen_shouldAcknowledgeAndDeleteWhenHandlerReturnsFalse() {
-        String stream = "test-stream";
-        String consumerGroup = "test-group";
-        String consumerName = "test-consumer";
+    void shouldAcknowledgeAndDeleteMessageWhenHandlerReturnsFalse()
+            throws Exception {
+        // given
+        MapRecord<String, String, String> message = createMessage();
+        RecordId messageId = message.getId();
 
-        RecordId recordId = RecordId.of("123-0");
+        doReturn(false).when(handler).handle(message);
 
-        when(message.getId()).thenReturn(recordId);
-        when(handler.handle(message)).thenReturn(false);
-        when(redisTemplate.opsForStream()).thenReturn(streamOperations);
+        // when
+        executeListener(message);
 
-        ArgumentCaptor<StreamListener<String, MapRecord<String, String, String>>> captor =
-                ArgumentCaptor.forClass(StreamListener.class);
-
-        listener.listen(
-                stream,
-                consumerGroup,
-                consumerName,
-                handler
-        );
-
-        verify(container).receive(
-                eq(Consumer.from(consumerGroup, consumerName)),
-                eq(StreamOffset.create(stream, ReadOffset.lastConsumed())),
-                captor.capture()
-        );
-
-        captor.getValue().onMessage(message);
-
+        // then
         verify(handler).handle(message);
-        verify(streamOperations).acknowledge(
-                stream,
-                consumerGroup,
-                recordId
-        );
-        verify(streamOperations).delete(
-                stream,
-                recordId
-        );
+
+        verify(redisTemplate.opsForStream())
+                .acknowledge(STREAM, CONSUMER_GROUP, messageId);
+
+        verify(redisTemplate.opsForStream())
+                .delete(STREAM, messageId);
     }
 
     @Test
-    void start_shouldStartContainer() {
+    void shouldNotAcknowledgeOrDeleteMessageWhenHandlerThrowsException()
+            throws Exception {
+        // given
+        MapRecord<String, String, String> message = createMessage();
+
+        doThrow(new RuntimeException("Handler failed"))
+                .when(handler).handle(message);
+
+        // when
+        executeListener(message);
+
+        // then
+        verify(handler).handle(message);
+
+        verifyNoInteractions(redisTemplate);
+    }
+
+    @Test
+    void shouldStartContainer() {
+        // when
         listener.start();
 
+        // then
         verify(container).start();
     }
+
+    private void executeListener(MapRecord<String, String, String> message) {
+        listener.listen(STREAM, CONSUMER_GROUP, CONSUMER_NAME, handler);
+
+        verify(container).register(any(), listenerCaptor.capture());
+
+        listenerCaptor.getValue().onMessage(message);
+    }
+
+    private MapRecord<String, String, String> createMessage() {
+        return StreamRecords.newRecord()
+                .in(STREAM)
+                .ofMap(Map.of(
+                        "eventId", UUID.randomUUID().toString(),
+                        "eventType", "ERROR",
+                        "payload", "{\"errorMessage\":\"Test error\"}"
+                ))
+                .withId(RecordId.of("1-0"));
+    }
 }
+

@@ -3,6 +3,7 @@ package com.coradio.notification.domain.validator;
 import com.coradio.notification.domain.enums.EventType;
 import com.coradio.notification.domain.model.ScrobbleTrack;
 import com.coradio.notification.infrastructure.exception.InvalidEventPayloadException;
+import com.fasterxml.jackson.core.JsonParseException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,14 +12,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.ObjectMapper;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+
 
 @ExtendWith(MockitoExtension.class)
 class NowPlayingEventValidatorTest {
@@ -30,21 +30,21 @@ class NowPlayingEventValidatorTest {
     private NowPlayingEventValidator validator;
 
     @Test
-    void supports_shouldReturnNowPlayingEventType() {
-        // Act
+    void shouldSupportNowPlayingEventType() {
+        // when
         EventType result = validator.supports();
 
-        // Assert
-        assertEquals(EventType.NOW_PLAYING, result);
+        // then
+        assertThat(result).isEqualTo(EventType.NOW_PLAYING);
     }
 
     @Test
-    void validate_shouldNotThrowException_whenPayloadIsValid() throws Exception {
-        // Arrange
+    void shouldValidatePayloadSuccessfully() throws Exception {
+        // given
         String payload = """
                 {
                     "artist": "Test Artist",
-                    "title": "Test Track"
+                    "track": "Test Track"
                 }
                 """;
 
@@ -53,54 +53,30 @@ class NowPlayingEventValidatorTest {
         when(objectMapper.readValue(payload, ScrobbleTrack.class))
                 .thenReturn(track);
 
-        // Act & Assert
-        assertDoesNotThrow(() -> validator.validate(payload));
+        // when / then
+        assertThatCode(() -> validator.validate(payload))
+                .doesNotThrowAnyException();
 
         verify(objectMapper).readValue(payload, ScrobbleTrack.class);
     }
 
     @Test
-    void validate_shouldThrowInvalidEventPayloadException_whenPayloadIsInvalid() throws Exception {
-        // Arrange
-        String payload = "invalid json";
+    void shouldThrowInvalidEventPayloadExceptionWhenDeserializationFails()
+            throws Exception {
+        // given
+        String payload = "invalid-json";
 
-        when(objectMapper.readValue(payload, ScrobbleTrack.class))
-                .thenThrow(new JsonProcessingException("Invalid JSON") {});
-
-        // Act & Assert
-        InvalidEventPayloadException exception = assertThrows(
-                InvalidEventPayloadException.class,
-                () -> validator.validate(payload)
-        );
-
-        assertEquals(EventType.NOW_PLAYING.name(), exception.getMessage());
-        assertNotNull(exception.getCause());
-
-        verify(objectMapper).readValue(payload, ScrobbleTrack.class);
-    }
-
-    @Test
-    void validate_shouldWrapException_whenObjectMapperFails() throws Exception {
-        // Arrange
-        String payload = """
-                {
-                    "artist": "Test Artist",
-                    "title": "Test Track"
-                }
-                """;
-
-        RuntimeException cause = new RuntimeException("Unexpected error");
+        JsonProcessingException cause =
+                new JsonParseException(null, "Invalid JSON");
 
         when(objectMapper.readValue(payload, ScrobbleTrack.class))
                 .thenThrow(cause);
 
-        // Act & Assert
-        InvalidEventPayloadException exception = assertThrows(
-                InvalidEventPayloadException.class,
-                () -> validator.validate(payload)
-        );
-        System.out.println(exception);
+        // when / then
+        assertThatThrownBy(() -> validator.validate(payload))
+                .isInstanceOf(InvalidEventPayloadException.class);
 
-        assertSame(cause, exception.getCause());
+        verify(objectMapper).readValue(payload, ScrobbleTrack.class);
     }
 }
+

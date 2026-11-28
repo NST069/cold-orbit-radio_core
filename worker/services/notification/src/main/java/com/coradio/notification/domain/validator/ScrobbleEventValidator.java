@@ -27,7 +27,7 @@ public class ScrobbleEventValidator implements IncomingEventValidator {
             );
 
         } catch (Exception e) {
-            throw new InvalidEventPayloadException( EventType.SCROBBLE.name(),e);
+            throw new InvalidEventPayloadException(EventType.SCROBBLE.name(), e);
         }
     }
 }

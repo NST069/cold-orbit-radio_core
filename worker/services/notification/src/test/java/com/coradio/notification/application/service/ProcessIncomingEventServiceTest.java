@@ -1,29 +1,33 @@
 package com.coradio.notification.application.service;
 
+import com.coradio.notification.domain.enums.EventType;
+import com.coradio.notification.domain.mapper.EventMapperRegistry;
 import com.coradio.notification.domain.model.StreamEvent;
 import com.coradio.notification.domain.validator.EventStreamResolver;
+import com.coradio.notification.domain.validator.IncomingEventValidator;
 import com.coradio.notification.domain.validator.IncomingEventValidatorRegistry;
 import com.coradio.notification.infrastructure.in.redis.RedisEventPublisher;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Answers;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
+
 
 @ExtendWith(MockitoExtension.class)
 class ProcessIncomingEventServiceTest {
 
-    @Mock(answer = Answers.RETURNS_DEEP_STUBS)
+    @Mock
     private IncomingEventValidatorRegistry validatorRegistry;
+
+    @Mock
+    private EventMapperRegistry eventMapperRegistry;
 
     @Mock
     private RedisEventPublisher publisher;
@@ -32,94 +36,227 @@ class ProcessIncomingEventServiceTest {
     private EventStreamResolver streamResolver;
 
     @Mock
-    private StreamEvent event;
+    private IncomingEventValidator validator;
 
     @InjectMocks
     private ProcessIncomingEventService service;
 
-    private String targetStream;
-
-    @BeforeEach
-    void setUp() {
-        targetStream = "scrobble-events1";
-    }
-
     @Test
-    void route_shouldPublishEvent_whenValidationSuccessful() {
-        // Arrange
-        when(streamResolver.resolve(event.eventType()))
+    void shouldRouteSingleEventSuccessfully() {
+        // given
+        StreamEvent event = createEvent(EventType.ERROR);
+        StreamEvent mappedEvent = createEvent(EventType.SEND_EMAIL);
+        String targetStream = "email-events";
+
+        when(validatorRegistry.get(EventType.ERROR))
+                .thenReturn(validator);
+        when(eventMapperRegistry.map(event))
+                .thenReturn(List.of(mappedEvent));
+        when(streamResolver.resolve(EventType.SEND_EMAIL))
                 .thenReturn(targetStream);
 
-        // Act
+        // when
         boolean result = service.route(event);
 
-        // Assert
-        assertTrue(result);
+        // then
+        assertThat(result).isTrue();
 
-        verify(validatorRegistry.get(event.eventType()))
-                .validate(event.payload());
-
-        verify(streamResolver).resolve(event.eventType());
-
-        verify(publisher).publishToStream(targetStream, event);
+        verify(validatorRegistry).get(EventType.ERROR);
+        verify(validator).validate(event.payload());
+        verify(eventMapperRegistry).map(event);
+        verify(streamResolver).resolve(EventType.SEND_EMAIL);
+        verify(publisher).publishToStream(targetStream, mappedEvent);
     }
 
     @Test
-    void route_shouldNotPublishEvent_whenValidationFails() {
-        // Arrange
-        when(validatorRegistry.get(event.eventType()))
-                .thenThrow(new IllegalArgumentException("Invalid payload"));
+    void shouldRouteMultipleEventsSuccessfully() {
+        // given
+        StreamEvent event = createEvent(EventType.ERROR);
 
-        // Act & Assert
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.route(event)
-        );
+        StreamEvent firstMappedEvent = createEvent(EventType.SEND_EMAIL);
+        StreamEvent secondMappedEvent = createEvent(EventType.NOW_PLAYING);
+
+        when(validatorRegistry.get(EventType.ERROR))
+                .thenReturn(validator);
+        when(eventMapperRegistry.map(event))
+                .thenReturn(List.of(firstMappedEvent, secondMappedEvent));
+        when(streamResolver.resolve(EventType.SEND_EMAIL))
+                .thenReturn("email-events");
+        when(streamResolver.resolve(EventType.NOW_PLAYING))
+                .thenReturn("now-playing-events");
+
+        // when
+        boolean result = service.route(event);
+
+        // then
+        assertThat(result).isTrue();
+
+        verify(validator).validate(event.payload());
+        verify(eventMapperRegistry).map(event);
+
+        verify(streamResolver).resolve(EventType.SEND_EMAIL);
+        verify(streamResolver).resolve(EventType.NOW_PLAYING);
+
+        verify(publisher).publishToStream("email-events", firstMappedEvent);
+        verify(publisher).publishToStream("now-playing-events", secondMappedEvent);
+
+        verifyNoMoreInteractions(publisher);
+    }
+
+    @Test
+    void shouldReturnTrueWhenMapperReturnsEmptyList() {
+        // given
+        StreamEvent event = createEvent(EventType.ERROR);
+
+        when(validatorRegistry.get(EventType.ERROR))
+                .thenReturn(validator);
+        when(eventMapperRegistry.map(event))
+                .thenReturn(List.of());
+
+        // when
+        boolean result = service.route(event);
+
+        // then
+        assertThat(result).isTrue();
+
+        verify(validator).validate(event.payload());
+        verify(eventMapperRegistry).map(event);
 
         verifyNoInteractions(streamResolver, publisher);
     }
 
     @Test
-    void route_shouldNotPublishEvent_whenStreamResolutionFails() {
-        // Arrange
-        when(streamResolver.resolve(event.eventType()))
+    void shouldReturnFalseWhenValidatorThrowsException() {
+        // given
+        StreamEvent event = createEvent(EventType.ERROR);
+
+        when(validatorRegistry.get(EventType.ERROR))
+                .thenReturn(validator);
+        doThrow(new IllegalArgumentException("Invalid payload"))
+                .when(validator).validate(event.payload());
+
+        // when
+        boolean result = service.route(event);
+
+        // then
+        assertThat(result).isFalse();
+
+        verify(validator).validate(event.payload());
+
+        verifyNoInteractions(eventMapperRegistry, streamResolver, publisher);
+    }
+
+    @Test
+    void shouldReturnFalseWhenMapperThrowsException() {
+        // given
+        StreamEvent event = createEvent(EventType.ERROR);
+
+        when(validatorRegistry.get(EventType.ERROR))
+                .thenReturn(validator);
+        when(eventMapperRegistry.map(event))
+                .thenThrow(new IllegalArgumentException("Mapping failed"));
+
+        // when
+        boolean result = service.route(event);
+
+        // then
+        assertThat(result).isFalse();
+
+        verify(validator).validate(event.payload());
+        verify(eventMapperRegistry).map(event);
+
+        verifyNoInteractions(streamResolver, publisher);
+    }
+
+    @Test
+    void shouldReturnFalseWhenStreamResolverThrowsException() {
+        // given
+        StreamEvent event = createEvent(EventType.ERROR);
+        StreamEvent mappedEvent = createEvent(EventType.SEND_EMAIL);
+
+        when(validatorRegistry.get(EventType.ERROR))
+                .thenReturn(validator);
+        when(eventMapperRegistry.map(event))
+                .thenReturn(List.of(mappedEvent));
+        when(streamResolver.resolve(EventType.SEND_EMAIL))
                 .thenThrow(new IllegalArgumentException("Unknown event type"));
 
-        // Act & Assert
-        assertThrows(
-                IllegalArgumentException.class,
-                () -> service.route(event)
-        );
+        // when
+        boolean result = service.route(event);
 
-        verify(validatorRegistry.get(event.eventType()))
-                .validate(event.payload());
+        // then
+        assertThat(result).isFalse();
 
-        verify(streamResolver).resolve(event.eventType());
+        verify(validator).validate(event.payload());
+        verify(eventMapperRegistry).map(event);
+        verify(streamResolver).resolve(EventType.SEND_EMAIL);
 
         verifyNoInteractions(publisher);
     }
 
     @Test
-    void route_shouldPropagateException_whenPublishingFails() {
-        // Arrange
-        when(streamResolver.resolve(event.eventType()))
+    void shouldReturnFalseWhenPublisherThrowsException() {
+        // given
+        StreamEvent event = createEvent(EventType.ERROR);
+        StreamEvent mappedEvent = createEvent(EventType.SEND_EMAIL);
+
+        String targetStream = "email-events";
+
+        when(validatorRegistry.get(EventType.ERROR))
+                .thenReturn(validator);
+        when(eventMapperRegistry.map(event))
+                .thenReturn(List.of(mappedEvent));
+        when(streamResolver.resolve(EventType.SEND_EMAIL))
                 .thenReturn(targetStream);
 
-        doThrow(new RuntimeException("Redis connection failed"))
-                .when(publisher)
-                .publishToStream(targetStream, event);
+        doThrow(new RuntimeException("Redis unavailable"))
+                .when(publisher).publishToStream(targetStream, mappedEvent);
 
-        // Act & Assert
-        assertThrows(
-                RuntimeException.class,
-                () -> service.route(event)
+        // when
+        boolean result = service.route(event);
+
+        // then
+        assertThat(result).isFalse();
+
+        verify(validator).validate(event.payload());
+        verify(eventMapperRegistry).map(event);
+        verify(streamResolver).resolve(EventType.SEND_EMAIL);
+        verify(publisher).publishToStream(targetStream, mappedEvent);
+    }
+
+    @Test
+    void shouldReturnFalseWhenValidatorRegistryThrowsException() {
+        // given
+        StreamEvent event = createEvent(EventType.ERROR);
+
+        when(validatorRegistry.get(EventType.ERROR))
+                .thenThrow(new IllegalArgumentException("Validator not found"));
+
+        // when
+        boolean result = service.route(event);
+
+        // then
+        assertThat(result).isFalse();
+
+        verify(validatorRegistry).get(EventType.ERROR);
+
+        verifyNoInteractions(
+                validator,
+                eventMapperRegistry,
+                streamResolver,
+                publisher
         );
+    }
 
-        verify(validatorRegistry.get(event.eventType()))
-                .validate(event.payload());
+    private StreamEvent createEvent(EventType eventType) {
+        long now = System.currentTimeMillis();
 
-        verify(streamResolver).resolve(event.eventType());
-
-        verify(publisher).publishToStream(targetStream, event);
+        return new StreamEvent(
+                UUID.randomUUID(),
+                eventType,
+                "{\"message\":\"Test event\"}",
+                now,
+                now + 3600
+        );
     }
 }

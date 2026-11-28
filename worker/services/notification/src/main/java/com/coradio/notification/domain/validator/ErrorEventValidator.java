@@ -9,7 +9,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Component
 @RequiredArgsConstructor
-public class ErrorEventValidator implements IncomingEventValidator{
+public class ErrorEventValidator implements IncomingEventValidator {
 
     private final ObjectMapper objectMapper;
 
@@ -27,7 +27,7 @@ public class ErrorEventValidator implements IncomingEventValidator{
             );
 
         } catch (Exception e) {
-            throw new InvalidEventPayloadException( EventType.ERROR.name(),e);
+            throw new InvalidEventPayloadException(EventType.ERROR.name(), e);
         }
     }
 }

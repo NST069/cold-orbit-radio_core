@@ -27,7 +27,7 @@ public class NowPlayingEventValidator implements IncomingEventValidator {
             );
 
         } catch (Exception e) {
-            throw new InvalidEventPayloadException( EventType.NOW_PLAYING.name(),e);
+            throw new InvalidEventPayloadException(EventType.NOW_PLAYING.name(), e);
         }
     }
 
