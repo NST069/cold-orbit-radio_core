@@ -113,10 +113,26 @@ services:
     networks:
       - cornet
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: cor-mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_DATABASE: /data/mailpit.db
+    volumes:
+      - mailpit_data:/data
+    networks:
+      - cornet
+
 volumes:
   postgres-data:
   minio-data:
   telegram-session:
+  mailpit_data:
   
 networks:
   cornet:

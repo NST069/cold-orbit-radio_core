@@ -23,7 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class ScrobbleStreamPendingCleanerTest {
+class StreamPendingCleanerTest {
 
     @Mock
     private RedisTemplate<String, String> redisTemplate;
@@ -38,14 +38,15 @@ class ScrobbleStreamPendingCleanerTest {
     private PendingMessage freshMessage;
 
     @InjectMocks
-    private ScrobbleStreamPendingCleaner cleaner;
+    private StreamPendingCleaner cleaner;
 
     @BeforeEach
     void setUp() {
         RedisStreamProperties properties =
                 new RedisStreamProperties(new RedisStreamProperties.Streams(
+                        "incoming-events",
                         "scrobble-events",
-                        ""
+                        "errors-events"
                 ),
                         "notification-service",
                         "notification-consumer"
@@ -54,9 +55,8 @@ class ScrobbleStreamPendingCleanerTest {
         when(redisTemplate.opsForStream())
                 .thenReturn(streamOperations);
 
-        cleaner = new ScrobbleStreamPendingCleaner(
-                redisTemplate,
-                properties
+        cleaner = new StreamPendingCleaner(
+                redisTemplate
         );
     }
 
@@ -91,7 +91,7 @@ class ScrobbleStreamPendingCleanerTest {
                 messageId
         )).thenReturn(1L);
 
-        cleaner.cleanup();
+        cleaner.cleanup("scrobble-events", "notification-service");
 
         verify(streamOperations).acknowledge(
                 "scrobble-events",
@@ -117,7 +117,7 @@ class ScrobbleStreamPendingCleanerTest {
                 1000
         )).thenReturn(new PendingMessages("notification-service", List.of(freshMessage)));
 
-        cleaner.cleanup();
+        cleaner.cleanup("scrobble-events", "notification-service");
 
         verify(streamOperations, never()).acknowledge(
                 anyString(),
@@ -161,7 +161,7 @@ class ScrobbleStreamPendingCleanerTest {
                 staleId
         )).thenReturn(1L);
 
-        cleaner.cleanup();
+        cleaner.cleanup("scrobble-events", "notification-service");
 
         verify(streamOperations).acknowledge(
                 "scrobble-events",
@@ -212,7 +212,7 @@ class ScrobbleStreamPendingCleanerTest {
                 messageId
         )).thenReturn(0L);
 
-        cleaner.cleanup();
+        cleaner.cleanup("scrobble-events", "notification-service");
 
         verify(streamOperations).acknowledge(
                 "scrobble-events",
@@ -252,7 +252,7 @@ class ScrobbleStreamPendingCleanerTest {
                 messageId
         )).thenReturn(null);
 
-        cleaner.cleanup();
+        cleaner.cleanup("scrobble-events", "notification-service");
 
         verify(streamOperations).acknowledge(
                 "scrobble-events",
@@ -297,7 +297,7 @@ class ScrobbleStreamPendingCleanerTest {
                 messageId
         )).thenReturn(1L);
 
-        cleaner.cleanup();
+        cleaner.cleanup("scrobble-events", "notification-service");
 
         InOrder inOrder = inOrder(streamOperations);
 
@@ -360,7 +360,7 @@ class ScrobbleStreamPendingCleanerTest {
                 successfulId
         )).thenReturn(1L);
 
-        cleaner.cleanup();
+        cleaner.cleanup("scrobble-events", "notification-service");
 
         verify(streamOperations).acknowledge(
                 "scrobble-events",
@@ -394,7 +394,7 @@ class ScrobbleStreamPendingCleanerTest {
                 1000
         )).thenReturn(new PendingMessages("notification-service", List.of()));
 
-        cleaner.cleanup();
+        cleaner.cleanup("scrobble-events", "notification-service");
 
         verify(streamOperations, never()).acknowledge(
                 anyString(),

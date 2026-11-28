@@ -10,6 +10,7 @@ public record RedisStreamProperties(
 ) {
 
     public record Streams(
+            String incoming,
             String scrobble,
             String errors
     ) {

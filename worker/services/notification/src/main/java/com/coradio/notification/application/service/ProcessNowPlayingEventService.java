@@ -2,16 +2,15 @@ package com.coradio.notification.application.service;
 
 import com.coradio.notification.domain.enums.ScrobbleResult;
 import com.coradio.notification.domain.model.ScrobbleTrack;
-import com.coradio.notification.domain.out.scrobbler.ScrobbleProviderPort;
-import com.coradio.notification.domain.out.scrobbler.ScrobbleProviderRegistryPort;
+import com.coradio.notification.domain.port.out.scrobble.ScrobbleProviderPort;
+import com.coradio.notification.domain.port.out.scrobble.ScrobbleProviderRegistryPort;
 import com.coradio.notification.domain.port.in.ProcessNowPlayingEventUseCase;
+import com.coradio.notification.infrastructure.exception.ScrobbleProviderNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -28,26 +27,26 @@ public class ProcessNowPlayingEventService implements ProcessNowPlayingEventUseC
             return true;
         }
 
-        List<ScrobbleResult> results = registry.getProviders()
-                .stream()
-                .filter(ScrobbleProviderPort::supportsNowPlaying)
-                .map(provider -> {
-                    try {
-                        log.debug("Updating nowPlaying for {} to {}", provider.provider(), track.artist() + " - " + track.title());
+        try {
+            ScrobbleProviderPort provider = registry.get(track.provider());
+            if (provider == null) throw new ScrobbleProviderNotFoundException(track.provider().name());
 
-                        return provider.updateNowPlaying(track);
-                    } catch (Exception ex) {
-                        log.error("Error updating nowPlaying for {}", provider.provider(), ex);
-                        return ScrobbleResult.FAILURE;
-                    }
-                }).toList();
+            String trackName = track.artist() + " - " + track.title();
+            if (provider.enabled() && provider.supportsNowPlaying()) {
+                log.debug("Updating nowPlaying for {} to {}", trackName, track.provider());
 
-        boolean completed = results.stream()
-                .noneMatch(result -> result == ScrobbleResult.FAILURE);
-
-        log.info("Status: [{}], completed: {}", results.stream().map(ScrobbleResult::name).collect(Collectors.joining(", ")), completed);
-
-        return completed;
+                ScrobbleResult result = provider.updateNowPlaying(track);
+                if (result.equals(ScrobbleResult.TIMEOUT))
+                    log.warn("Timeout updating nowPlaying for {} by {}", eventId, track.provider());
+            } else {
+                log.debug("Updating nowPlaying for {} by {} skipped. {}", trackName, track.provider(),
+                        provider.enabled() && !provider.supportsNowPlaying() ? "Provider does not support NowPlaying" : "Provider is inactive");
+            }
+            return true;
+        } catch (Exception ex) {
+            log.error("Error updating nowPlaying for {} by {}", eventId, track.provider(), ex);
+            return false;
+        }
     }
 
 }

@@ -1,9 +1,12 @@
-package com.coradio.notification.infrastructure.in.redis;
+package com.coradio.notification.infrastructure.in.redis.scrobble;
 
 import com.coradio.notification.domain.model.ScrobbleTrack;
 import com.coradio.notification.domain.model.StreamEvent;
 import com.coradio.notification.domain.port.in.ProcessNowPlayingEventUseCase;
 import com.coradio.notification.domain.port.in.ProcessScrobbleEventUseCase;
+import com.coradio.notification.infrastructure.in.redis.RedisStreamConsumer;
+import com.coradio.notification.infrastructure.in.redis.RedisStreamHandler;
+import com.coradio.notification.infrastructure.in.redis.RedisStreamProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,7 +54,7 @@ public class ScrobbleStreamConsumer implements RedisStreamHandler {
         boolean isSuccess = false;
 
         switch (event.eventType()) {
-            case SCROBBLE -> isSuccess = processScrobbleEventService.scrobble(event.eventId(), track, event.playedAt());
+            case SCROBBLE -> isSuccess = processScrobbleEventService.scrobble(event.eventId(), track, event.createdAt());
             case NOW_PLAYING -> isSuccess = processNowPlayingEventService.update(event.eventId(), track, event.expiresAt());
         }
 

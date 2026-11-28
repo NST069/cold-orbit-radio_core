@@ -10,14 +10,13 @@ import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.stream.StreamMessageListenerContainer;
 import java.time.Duration;
+import java.util.List;
 
 @Configuration
 @RequiredArgsConstructor
 @Slf4j
 @EnableConfigurationProperties(RedisStreamProperties.class)
 public class RedisStreamConfig {
-
-    private final RedisStreamHandler redisStreamHandler;
 
     private final RedisStreamProperties properties;
 
@@ -50,13 +49,14 @@ public class RedisStreamConfig {
             StreamMessageListenerContainer<
                     String,
                     MapRecord<String, String, String>
-                    > container
+                    > container,
+            List<RedisStreamHandler> handlers
     ) {
         return new RedisStreamInitializer(
                 redisTemplate,
                 container,
                 properties,
-                redisStreamHandler
+                handlers
         );
     }
 }
