@@ -147,9 +147,9 @@ class LastFmClientTest {
         when(scrobbleTrack.title()).thenReturn("Track");
         when(scrobbleTrack.duration()).thenReturn(180L);
         when(scrobbleTrack.album()).thenReturn("Album");
-        when(scrobbleEvent.playedAt()).thenReturn(1234567890L);
+        when(scrobbleEvent.createdAt()).thenReturn(1234567890L);
 
-        client.scrobble(scrobbleTrack, scrobbleEvent.playedAt());
+        client.scrobble(scrobbleTrack, scrobbleEvent.createdAt());
 
         verify(authenticator).authenticate();
         verify(apiClient).execute(
@@ -166,9 +166,9 @@ class LastFmClientTest {
         when(scrobbleTrack.title()).thenReturn("Track");
         when(scrobbleTrack.duration()).thenReturn(180L);
         when(scrobbleTrack.album()).thenReturn("Album");
-        when(scrobbleEvent.playedAt()).thenReturn(1234567890L);
+        when(scrobbleEvent.createdAt()).thenReturn(1234567890L);
 
-        client.scrobble(scrobbleTrack, scrobbleEvent.playedAt());
+        client.scrobble(scrobbleTrack, scrobbleEvent.createdAt());
 
         verify(authenticator, never()).authenticate();
 
@@ -186,11 +186,11 @@ class LastFmClientTest {
         when(scrobbleTrack.title()).thenReturn("Track");
         when(scrobbleTrack.duration()).thenReturn(180L);
         when(scrobbleTrack.album()).thenReturn("Album");
-        when(scrobbleEvent.playedAt()).thenReturn(1234567890L);
+        when(scrobbleEvent.createdAt()).thenReturn(1234567890L);
 
         ArgumentCaptor<MultiValueMap<String, String>> captor = ArgumentCaptor.forClass(MultiValueMap.class);
 
-        client.scrobble(scrobbleTrack, scrobbleEvent.playedAt());
+        client.scrobble(scrobbleTrack, scrobbleEvent.createdAt());
 
         verify(apiClient).execute(
                 eq(URI.create("https://ws.audioscrobbler.com/2.0/")),
@@ -219,11 +219,11 @@ class LastFmClientTest {
         when(scrobbleTrack.title()).thenReturn("Track");
         when(scrobbleTrack.duration()).thenReturn(180L);
         when(scrobbleTrack.album()).thenReturn(null);
-        when(scrobbleEvent.playedAt()).thenReturn(1234567890L);
+        when(scrobbleEvent.createdAt()).thenReturn(1234567890L);
 
         ArgumentCaptor<MultiValueMap<String, String>> captor = ArgumentCaptor.forClass(MultiValueMap.class);
 
-        client.scrobble(scrobbleTrack, scrobbleEvent.playedAt());
+        client.scrobble(scrobbleTrack, scrobbleEvent.createdAt());
 
         verify(apiClient).execute(any(), captor.capture());
 

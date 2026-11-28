@@ -2,14 +2,14 @@ package com.coradio.notification.application.service;
 
 import com.coradio.notification.domain.enums.ScrobbleResult;
 import com.coradio.notification.domain.model.ScrobbleTrack;
-import com.coradio.notification.domain.out.scrobbler.ScrobbleProviderRegistryPort;
+import com.coradio.notification.domain.port.out.scrobble.ScrobbleProviderPort;
+import com.coradio.notification.domain.port.out.scrobble.ScrobbleProviderRegistryPort;
 import com.coradio.notification.domain.port.in.ProcessScrobbleEventUseCase;
+import com.coradio.notification.infrastructure.exception.ScrobbleProviderNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -21,27 +21,26 @@ public class ProcessScrobbleEventService implements ProcessScrobbleEventUseCase 
     @Override
     public boolean scrobble(UUID eventId, ScrobbleTrack track, long playedAt) {
 
-        List<ScrobbleResult> results = registry.getProviders()
-                .stream()
-                .map(provider -> {
-                    try {
-                        log.debug("Scrobbling {} by {}", track.artist() + " - " + track.title(), provider.provider());
+        try {
+            ScrobbleProviderPort provider = registry.get(track.provider());
+            if(provider == null) throw new ScrobbleProviderNotFoundException(track.provider().name());
 
-                        ScrobbleResult result = provider.scrobble(track, playedAt);
-                        if (result.equals(ScrobbleResult.TIMEOUT))
-                            log.warn("Timeout scrobbling event {} by {}", eventId, provider.provider());
-                        return result;
-                    } catch (Exception ex) {
-                        log.error("Error scrobbling event {} by {}", eventId, provider.provider(), ex);
-                        return ScrobbleResult.FAILURE;
-                    }
-                }).toList();
+            String trackName = track.artist() + " - " + track.title();
+            if(provider.enabled()) {
+                log.debug("Scrobbling {} by {}", trackName, track.provider());
 
-        boolean completed = results.stream()
-                .noneMatch(result -> result == ScrobbleResult.FAILURE);
+                ScrobbleResult result = provider.scrobble(track, playedAt);
+                if (result.equals(ScrobbleResult.TIMEOUT))
+                    log.warn("Timeout scrobbling {} by {}", eventId, track.provider());
+            }
+            else {
+                log.debug("Scrobbling {} by {} skipped. Provider is inactive", trackName, track.provider());
+            }
+            return true;
+        } catch (Exception ex) {
+            log.error("Error scrobbling {} by {}", eventId, track.provider(), ex);
+            return false;
+        }
 
-        log.info("Status: [{}], completed: {}", results.stream().map(ScrobbleResult::name).collect(Collectors.joining(", ")), completed);
-
-        return completed;
     }
 }

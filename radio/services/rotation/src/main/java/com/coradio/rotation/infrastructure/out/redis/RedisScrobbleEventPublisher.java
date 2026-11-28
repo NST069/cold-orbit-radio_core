@@ -16,7 +16,8 @@ import java.time.Instant;
 @RequiredArgsConstructor
 public class RedisScrobbleEventPublisher implements ScrobbleEventPublisher {
 
-    private static final String STREAM = "scrobble-events";
+    @Value("${notification.stream}")
+    private String STREAM;
 
     @Value("${scrobble.enabled}")
     private boolean enabled;

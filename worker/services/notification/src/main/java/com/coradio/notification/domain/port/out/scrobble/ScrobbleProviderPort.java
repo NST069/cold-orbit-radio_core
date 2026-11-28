@@ -1,4 +1,4 @@
-package com.coradio.notification.domain.out.scrobbler;
+package com.coradio.notification.domain.port.out.scrobble;
 
 import com.coradio.notification.domain.enums.ScrobbleResult;
 import com.coradio.notification.domain.enums.ScrobblerProvider;

@@ -7,6 +7,7 @@ import org.springframework.data.redis.connection.stream.ReadOffset;
 import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.stream.StreamMessageListenerContainer;
+import java.util.List;
 
 @Slf4j
 public class RedisStreamInitializer {
@@ -17,25 +18,26 @@ public class RedisStreamInitializer {
 
     private final RedisStreamProperties properties;
 
-    private final RedisStreamHandler streamHandler;
+    private final List<RedisStreamHandler> handlers;
 
     public RedisStreamInitializer(
             StringRedisTemplate redisTemplate,
             StreamMessageListenerContainer<String, MapRecord<String, String, String>> container,
             RedisStreamProperties properties,
-            RedisStreamHandler streamHandler
+            List<RedisStreamHandler> handlers
     ) {
         this.redisTemplate = redisTemplate;
         this.container = container;
         this.properties = properties;
-        this.streamHandler = streamHandler;
+        this.handlers = handlers;
     }
 
     public void initialize() {
-        createConsumerGroup(streamHandler.getStream());
+        for (RedisStreamHandler streamHandler : handlers) {
+            createConsumerGroup(streamHandler.getStream());
 
-        subscribeToStream(streamHandler.getStream());
-
+            subscribeToStream(streamHandler);
+        }
         container.start();
 
         log.info("Redis stream listener started");
@@ -65,16 +67,16 @@ public class RedisStreamInitializer {
         }
     }
 
-    private void subscribeToStream(String stream) {
+    private void subscribeToStream(RedisStreamHandler streamHandler) {
         String group = properties.consumerGroup();
         String consumer = properties.consumerName();
 
-        log.info("Subscribing to Redis stream {} with group {} and consumer {}", stream, group, consumer);
+        log.info("Subscribing to Redis stream {} with group {} and consumer {}", streamHandler.getStream(), group, consumer);
 
         container.receive(
                 Consumer.from(group, consumer),
                 StreamOffset.create(
-                        stream,
+                        streamHandler.getStream(),
                         ReadOffset.lastConsumed()
                 ),
                 streamHandler::handle
