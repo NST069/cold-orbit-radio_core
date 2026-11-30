@@ -1,8 +1,6 @@
 services:
   tgate:
-    build:
-      context: ../services/tgate
-      dockerfile: Dockerfile
+    image: cor-tgate:1.0.0
     container_name: cor-tgate
     restart: unless-stopped
     environment:
@@ -21,15 +19,14 @@ services:
       - cornet
 
   tgfetch:
-    build:
-      context: ../services/tgfetch
-      dockerfile: Dockerfile
+    image: cor-tgfetch:1.0.2
     container_name: cor-tgfetch
     restart: unless-stopped
     depends_on:
       - tgate
     env_file: .env
     environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
       TGATE_BASE_URL: http://tgate:3000
       POSTGRES_HOST: ${POSTGRES_HOST}
       POSTGRES_PORT: ${POSTGRES_PORT}
@@ -46,23 +43,16 @@ services:
       REDIS_PORT: ${REDIS_PORT}
       REDIS_USERNAME: ${REDIS_USERNAME}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
-    healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:8080/health" ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 40s
     networks:
       - cornet
 
   notification:
-    build:
-      context: ../services/notification
-      dockerfile: Dockerfile
+    image: cor-notification:1.0.1
     container_name: cor-notification
     restart: unless-stopped
     env_file: .env
     environment:
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
       REDIS_HOST: ${REDIS_HOST}
       REDIS_PORT: ${REDIS_PORT}
       REDIS_USERNAME: ${REDIS_USERNAME}
@@ -73,13 +63,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
-    ports:
-      - "8082:8082"
     networks:
       - cornet
-
-volumes:
-  telegram-session:
   
 networks:
   cornet:

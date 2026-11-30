@@ -27,21 +27,19 @@ services:
     container_name: cor-tgfetch
     restart: unless-stopped
     depends_on:
-      - postgres
-      - minio
       - tgate
     env_file: .env
     environment:
       TGATE_BASE_URL: http://tgate:3000
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: coradio
-      POSTGRES_USER: coradio
-      POSTGRES_PASSWORD: coradio
-      STORAGE_ENDPOINT: http://minio:9000
-      STORAGE_ACCESS_KEY: minio
-      STORAGE_SECRET_KEY: minio123
-      STORAGE_BUCKET: cold-orbit-radio
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_PORT: ${POSTGRES_PORT}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
+      STORAGE_BUCKET: ${STORAGE_BUCKET}
       TELEGRAM_CHANNEL_NAME: ${TELEGRAM_CHANNEL_NAME}
       TELEGRAM_CHANNEL_ID: ${TELEGRAM_CHANNEL_ID}
       REDIS_HOST: ${REDIS_HOST}
@@ -67,10 +65,10 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_USERNAME: admin
-      REDIS_PASSWORD: strongPassword
+      REDIS_HOST: ${REDIS_HOST}
+      REDIS_PORT: ${REDIS_PORT}
+      REDIS_USERNAME: ${REDIS_USERNAME}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8082/health" ]
       interval: 30s
@@ -82,59 +80,11 @@ services:
     networks:
       - cornet
 
-  postgres:
-    image: postgres:16
-    container_name: cor-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_DB: coradio
-      POSTGRES_USER: coradio
-      POSTGRES_PASSWORD: coradio
-    ports:
-      - "15432:5432"
-    volumes:
-      - postgres-data:/var/lib/postgresql/data
-    networks:
-      - cornet
-
-  minio:
-    image: minio/minio
-    container_name: cor-minio
-    restart: unless-stopped
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minio
-      MINIO_ROOT_PASSWORD: minio123
-    ports:
-      - "9000:9000"
-      - "9001:9001"
-    volumes:
-      - minio-data:/data
-    networks:
-      - cornet
-
-  mailpit:
-    image: axllent/mailpit:latest
-    container_name: cor-mailpit
-    restart: unless-stopped
-    ports:
-      - "8025:8025"
-      - "1025:1025"
-    environment:
-      MP_MAX_MESSAGES: 5000
-      MP_DATABASE: /data/mailpit.db
-    volumes:
-      - mailpit_data:/data
-    networks:
-      - cornet
-
 volumes:
-  postgres-data:
-  minio-data:
   telegram-session:
-  mailpit_data:
   
 networks:
   cornet:
     name: cornet
     driver: bridge
+    

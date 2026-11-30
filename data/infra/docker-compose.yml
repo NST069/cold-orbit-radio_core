@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: cor-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    command: postgres -c config_file=/etc/postgresql/postgresql.conf
+    mem_limit: 384m
+    cpus: 0.7
+    networks:
+      - cornet
+
+  redis:
+    image: redis:8-alpine
+    container_name: cor-redis
+    restart: unless-stopped
+    command: >
+      sh -c 'exec redis-server /usr/local/etc/redis/redis.conf
+      --requirepass "$$REDIS_PASSWORD"'
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    mem_limit: 160m
+    cpus: 0.3
+    networks:
+      - cornet
+
+volumes:
+  postgres-data:
+  redis-data:
+
+networks:
+  cornet:
+    name: cornet
+    driver: bridge
+    

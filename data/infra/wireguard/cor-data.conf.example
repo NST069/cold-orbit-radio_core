@@ -1,0 +1,14 @@
+[Interface]
+Address = 10.10.0.1/24
+ListenPort = 51820
+PrivateKey = REPLACE_WITH_COR_DATA_PRIVATE_KEY
+
+[Peer]
+# cor-worker
+PublicKey = REPLACE_WITH_COR_WORKER_PUBLIC_KEY
+AllowedIPs = 10.10.0.2/32
+
+[Peer]
+# cor-radio
+PublicKey = REPLACE_WITH_COR_RADIO_PUBLIC_KEY
+AllowedIPs = 10.10.0.3/32
