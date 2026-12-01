@@ -9,10 +9,13 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      - ./postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
       - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
     command: postgres -c config_file=/etc/postgresql/postgresql.conf
     mem_limit: 384m
     cpus: 0.7
+    ports:
+      - "10.10.0.1:5432:5432"
     networks:
       - cornet
 
@@ -30,15 +33,65 @@ services:
       - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
     mem_limit: 160m
     cpus: 0.3
+    ports:
+      - "10.10.0.1:6379:6379"
+    networks:
+      - cornet
+
+  pgadmin:
+    image: dpage/pgadmin4:9.19
+    container_name: cor-pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:?PGADMIN_EMAIL is required}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?PGADMIN_PASSWORD is required}
+      PGADMIN_DISABLE_POSTFIX: "1"
+      PGADMIN_CONFIG_MAIL_SERVER: "None"
+    volumes:
+      - pgadmin-data:/var/lib/pgadmin
+    mem_limit: 384m
+    cpus: 0.3
+    ports:
+      - "127.0.0.1:5050:80"
+    depends_on:
+      - postgres
+    networks:
+      - cornet
+
+  redis-insight:
+    image: redis/redisinsight:latest
+    container_name: cor-redis-insight
+    restart: unless-stopped
+    volumes:
+      - redis-insight-data:/data
+    environment:
+      - RI_APP_HOST=0.0.0.0
+      - RI_APP_PORT=5540
+      - RI_ACCEPT_TERMS_AND_CONDITIONS=true
+      - RI_REDIS_HOST=${REDIS_HOST}
+      - RI_REDIS_PORT=${REDIS_PORT}
+      - RI_REDIS_PASSWORD=${REDIS_PASSWORD}
+      - RI_ENCRYPTION_KEY=${RI_ENCRYPTION_KEY:?RI_ENCRYPTION_KEY is required}
+    mem_limit: 192m
+    cpus: 0.3
+    ports:
+      - "127.0.0.1:5540:5540"
+    depends_on:
+      - redis
     networks:
       - cornet
 
 volumes:
   postgres-data:
   redis-data:
+  pgadmin-data:
+  redis-insight-data:
 
 networks:
   cornet:
     name: cornet
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
     
