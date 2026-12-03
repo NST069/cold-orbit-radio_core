@@ -19,25 +19,25 @@ class TelegramPostAdapter(
         return TelegramPostMapper.toDomain(saved)
     }
 
-    @Cacheable(cacheNames = ["telegram-post"])
+    @Cacheable(cacheNames = ["telegram-post"], unless = "#result == null")
     override fun findById(id: UUID): TelegramPost? {
         return telegramPostRepository.findById(id)
             .map(TelegramPostMapper::toDomain)
             .orElse(null)
     }
 
-    @Cacheable(cacheNames = ["telegram-post"])
+    @Cacheable(cacheNames = ["telegram-post"], unless = "#result == null")
     override fun findAll(): List<TelegramPost> {
         return telegramPostRepository.findAll()
             .map(TelegramPostMapper::toDomain)
     }
 
-    @Cacheable(cacheNames = ["telegram-post"])
+    @Cacheable(cacheNames = ["telegram-post"], unless = "#result == null")
     override fun deleteById(id: UUID) {
         telegramPostRepository.deleteById(id)
     }
 
-    @Cacheable(cacheNames = ["telegram-post"])
+    @Cacheable(cacheNames = ["telegram-post"], unless = "#result == null")
     override fun findByChannelAndMessageId(
         channelId: Long,
         messageId: Long

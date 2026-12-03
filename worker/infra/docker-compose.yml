@@ -47,7 +47,7 @@ services:
       - cornet
 
   notification:
-    image: cor-notification:1.0.1
+    image: cor-notification:1.0.2
     container_name: cor-notification
     restart: unless-stopped
     env_file: .env

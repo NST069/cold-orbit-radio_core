@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.coradio"
-version = "1.0.1"
+version = "1.0.2"
 description = "notification"
 
 java {

@@ -34,7 +34,7 @@ spring:
       timeout: 75s
       ttl: 1h
       ssl:
-        enabled: true
+        enabled: false #true
 
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
