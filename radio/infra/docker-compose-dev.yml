@@ -1,11 +1,12 @@
 services:
   rotation:
-    image: cor-rotation:1.1.0
+    build:
+      context: ../services/rotation
+      dockerfile: Dockerfile
     container_name: cor-rotation
     restart: unless-stopped
     env_file: .env
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
       POSTGRES_HOST: ${POSTGRES_HOST}
       POSTGRES_PORT: ${POSTGRES_PORT}
       POSTGRES_DB: ${POSTGRES_DB}
@@ -29,6 +30,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+    ports:
+      - "8081:8080"
     volumes:
       - music-cache:/app/music
     networks:
@@ -62,7 +65,9 @@ services:
         max-file: "3"
 
   liquidsoap-generator:
-    image: cor-liquidsoap-generator:1.0.0
+    build:
+      context: ../services/liquidsoap-generator
+      dockerfile: Dockerfile
     container_name: cor-liquidsoap-generator
     restart: no
     mem_limit: 128m
@@ -100,6 +105,8 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+    ports:
+      - "8000:8000"
     networks:
       - cornet
 
@@ -127,3 +134,4 @@ networks:
   cornet:
     name: cornet
     driver: bridge
+    

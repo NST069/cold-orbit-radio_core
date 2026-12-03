@@ -31,10 +31,10 @@ spring:
       username: ${REDIS_USERNAME}
       password: ${REDIS_PASSWORD}
       connect-timeout: 10s
-      timeout: 30s
+      timeout: 75s
       ttl: 1h
       ssl:
-        enabled: true
+        enabled: false #true
 
   jpa:
     database-platform: org.hibernate.dialect.PostgreSQLDialect
@@ -87,6 +87,9 @@ rotation:
     sync-icecast-cron: "*/5 * * * * *"
     state-caching-cron: "0 */15 * * * *"
     update-track-stats-cron: "0 0 * * * *"
+
+notification:
+  stream: incoming-events
 
 scrobble:
   enabled: true

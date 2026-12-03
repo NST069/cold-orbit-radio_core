@@ -1,10 +1,11 @@
 package com.coradio.notification.infrastructure.in.redis;
 
-import com.coradio.notification.domain.enums.NotificationEvent;
+import com.coradio.notification.domain.enums.EventType;
 import com.coradio.notification.domain.model.ScrobbleTrack;
 import com.coradio.notification.domain.model.StreamEvent;
 import com.coradio.notification.domain.port.in.ProcessNowPlayingEventUseCase;
 import com.coradio.notification.domain.port.in.ProcessScrobbleEventUseCase;
+import com.coradio.notification.infrastructure.in.redis.scrobble.ScrobbleStreamConsumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -76,10 +77,10 @@ class ScrobbleStreamConsumerTest {
         long playedAt = Instant.parse("2026-10-07T18:00:00Z").getEpochSecond();
 
         when(consumer.handle(message)).thenReturn(event);
-        when(event.eventType()).thenReturn(NotificationEvent.SCROBBLE);
+        when(event.eventType()).thenReturn(EventType.SCROBBLE);
         when(event.eventId()).thenReturn(eventId);
         when(event.payload()).thenReturn(payload);
-        when(event.playedAt()).thenReturn(playedAt);
+        when(event.createdAt()).thenReturn(playedAt);
 
         when(processScrobbleEventService.scrobble(
                 eq(eventId),
@@ -122,7 +123,7 @@ class ScrobbleStreamConsumerTest {
         long expiresAt = Instant.parse("2026-10-07T18:04:00Z").getEpochSecond();
 
         when(consumer.handle(message)).thenReturn(event);
-        when(event.eventType()).thenReturn(NotificationEvent.NOW_PLAYING);
+        when(event.eventType()).thenReturn(EventType.NOW_PLAYING);
         when(event.eventId()).thenReturn(eventId);
         when(event.payload()).thenReturn(payload);
         when(event.expiresAt()).thenReturn(expiresAt);
@@ -168,10 +169,10 @@ class ScrobbleStreamConsumerTest {
         long playedAt = Instant.parse("2026-10-07T18:00:00Z").getEpochSecond();
 
         when(consumer.handle(message)).thenReturn(event);
-        when(event.eventType()).thenReturn(NotificationEvent.SCROBBLE);
+        when(event.eventType()).thenReturn(EventType.SCROBBLE);
         when(event.eventId()).thenReturn(eventId);
         when(event.payload()).thenReturn(payload);
-        when(event.playedAt()).thenReturn(playedAt);
+        when(event.createdAt()).thenReturn(playedAt);
 
         when(processScrobbleEventService.scrobble(
                 any(),
@@ -200,7 +201,7 @@ class ScrobbleStreamConsumerTest {
         long expiresAt = Instant.parse("2026-10-07T18:04:00Z").getEpochSecond();
 
         when(consumer.handle(message)).thenReturn(event);
-        when(event.eventType()).thenReturn(NotificationEvent.NOW_PLAYING);
+        when(event.eventType()).thenReturn(EventType.NOW_PLAYING);
         when(event.eventId()).thenReturn(eventId);
         when(event.payload()).thenReturn(payload);
         when(event.expiresAt()).thenReturn(expiresAt);
@@ -249,10 +250,10 @@ class ScrobbleStreamConsumerTest {
         long playedAt = Instant.parse("2026-10-07T18:00:00Z").getEpochSecond();
 
         when(consumer.handle(message)).thenReturn(event);
-        when(event.eventType()).thenReturn(NotificationEvent.SCROBBLE);
+        when(event.eventType()).thenReturn(EventType.SCROBBLE);
         when(event.eventId()).thenReturn(eventId);
         when(event.payload()).thenReturn(payload);
-        when(event.playedAt()).thenReturn(playedAt);
+        when(event.createdAt()).thenReturn(playedAt);
 
         when(processScrobbleEventService.scrobble(
                 any(),

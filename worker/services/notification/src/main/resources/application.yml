@@ -17,15 +17,32 @@ spring:
       connect-timeout: 10s
       timeout: 75s
       ssl:
-        enabled: true
+        enabled: false #true
+
+  mail:
+    host: mailpit
+    port: 1025
+    username: ${MAIL_USERNAME:dummy}
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 notification:
   redis:
     streams:
+      incoming: incoming-events
       scrobble: scrobble-events
       errors: error-events
     consumer-group: notification-service
     consumer-name: notification-1
+  mail:
+    sendTo: ${MAIL_TO:dummy}
   jobs:
     stream-pending-cleanup-cron: "0 0 * * * *"
 

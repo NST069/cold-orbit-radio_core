@@ -13,17 +13,14 @@ import java.util.List;
 @Component
 @RequiredArgsConstructor
 @Slf4j
-public class ScrobbleStreamPendingCleaner implements RedisStreamPendingCleanerPort {
+public class StreamPendingCleaner implements RedisStreamPendingCleanerPort {
 
     private static final Duration MAX_PENDING_IDLE = Duration.ofHours(1);
     private static final int BATCH_SIZE = 1000;
 
     private final RedisTemplate<String, String> redisTemplate;
-    private final RedisStreamProperties properties;
 
-    public void cleanup() {
-        String stream = properties.streams().scrobble();
-        String group = properties.consumerGroup();
+    public void cleanup(String stream, String group) {
 
         log.debug("Starting pending cleanup: stream={}, group={}", stream, group);
 

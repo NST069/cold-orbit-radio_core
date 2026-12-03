@@ -1,5 +1,6 @@
 package com.coradio.notification.infrastructure.out.scrobble.librefm;
 
+import com.coradio.notification.domain.enums.ScrobblerProvider;
 import com.coradio.notification.domain.model.ScrobbleTrack;
 import com.coradio.notification.infrastructure.out.scrobble.librefm.dto.LibreFmSession;
 import org.junit.jupiter.api.BeforeEach;
@@ -113,6 +114,7 @@ class LibreFmClientIntegrationTest {
     private ScrobbleTrack scrobbleTrack() {
         return new ScrobbleTrack(
                 UUID.randomUUID(),
+                ScrobblerProvider.LIBREFM,
                 "KTRSS",
                 "ATLAS",
                 "Album",

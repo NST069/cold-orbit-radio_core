@@ -19,14 +19,14 @@ class TrackAdapter(
         return TrackMapper.toDomain(saved)
     }
 
-    @Cacheable(cacheNames = ["tracks-meta"])
+    @Cacheable(cacheNames = ["tracks-meta"], unless = "#result == null")
     override fun findById(id: UUID): Track? {
         return trackRepository.findById(id)
             .map(TrackMapper::toDomain)
             .orElse(null)
     }
 
-    @Cacheable(cacheNames = ["tracks-meta"])
+    @Cacheable(cacheNames = ["tracks-meta"], unless = "#result == null")
     override fun findByTitleAndArtist(
         title: String,
         artist: String
@@ -36,7 +36,7 @@ class TrackAdapter(
             .orElse(null)
     }
 
-    @Cacheable(cacheNames = ["tracks-meta"])
+    @Cacheable(cacheNames = ["tracks-meta"], unless = "#result == null")
     override fun findAll(): List<Track> {
         return trackRepository.findAll()
             .map(TrackMapper::toDomain)

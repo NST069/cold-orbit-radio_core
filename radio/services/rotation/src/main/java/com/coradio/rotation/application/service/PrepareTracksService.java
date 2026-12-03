@@ -5,14 +5,17 @@ import com.coradio.rotation.application.exception.FileDownloadingException;
 import com.coradio.rotation.application.exception.PlaybackPreparationException;
 import com.coradio.rotation.application.exception.TrackNotFoundException;
 import com.coradio.rotation.domain.enums.PlaybackStatus;
+import com.coradio.rotation.domain.model.ErrorEvent;
 import com.coradio.rotation.domain.model.TrackQueueItem;
 import com.coradio.rotation.domain.port.in.PrepareTracksUseCase;
 import com.coradio.rotation.domain.port.out.persistence.TrackCatalogPort;
 import com.coradio.rotation.domain.port.out.persistence.TrackQueueRepositoryPort;
+import com.coradio.rotation.domain.port.out.scrobbler.ErrorEventPublisher;
 import com.coradio.rotation.domain.port.out.storage.StorageGatewayPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,6 +29,8 @@ public class PrepareTracksService implements PrepareTracksUseCase {
     private final TrackCatalogPort trackCatalogPort;
 
     private final StorageGatewayPort storageGateway;
+
+    private final ErrorEventPublisher errorEventPublisher;
 
     @Override
     public void prepareTracks() {
@@ -52,6 +57,9 @@ public class PrepareTracksService implements PrepareTracksUseCase {
         } catch (PlaybackPreparationException ex) {
             markFailed(queueItem.id(), ex.getMessage());
             log.error("Failed to prepare track {}", queueItem.trackId().toString(), ex);
+            errorEventPublisher.publish(Instant.now(), new ErrorEvent(
+                    "Failed to prepare track " + queueItem.trackId() + ": " + ex.getMessage(),
+                    true));
         }
     }
 

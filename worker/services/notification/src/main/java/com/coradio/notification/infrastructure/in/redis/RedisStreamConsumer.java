@@ -1,6 +1,6 @@
 package com.coradio.notification.infrastructure.in.redis;
 
-import com.coradio.notification.domain.enums.NotificationEvent;
+import com.coradio.notification.domain.enums.EventType;
 import com.coradio.notification.domain.model.StreamEvent;
 import com.coradio.notification.infrastructure.exception.UnimplementedEventException;
 import lombok.RequiredArgsConstructor;
@@ -30,11 +30,11 @@ public class RedisStreamConsumer {
         long createdAt = Long.parseLong(message.getValue().get(CREATED_AT_FIELD));
         long expiresAt = Long.parseLong(message.getValue().get(EXPIRES_AT_FIELD));
 
-        if(Arrays.stream(NotificationEvent.values()).noneMatch(event -> event.name().equals(type)))
+        if(Arrays.stream(EventType.values()).noneMatch(event -> event.name().equals(type)))
             throw new UnimplementedEventException(type);
 
         if (payload == null) throw new IllegalArgumentException("Event does not contain payload");
 
-        return new StreamEvent(eventId, NotificationEvent.valueOf(type), payload, createdAt, expiresAt);
+        return new StreamEvent(eventId, EventType.valueOf(type), payload, createdAt, expiresAt);
     }
 }
