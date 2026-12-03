@@ -17,7 +17,7 @@ spring:
       connect-timeout: 10s
       timeout: 75s
       ssl:
-        enabled: true
+        enabled: false #true
 
   mail:
     host: mailpit

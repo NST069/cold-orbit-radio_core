@@ -1,0 +1,10 @@
+[Interface]
+Address = 10.10.0.3/24
+PrivateKey = REPLACE_WITH_COR_RADIO_PRIVATE_KEY
+
+[Peer]
+# cor-data
+PublicKey = REPLACE_WITH_COR_DATA_PUBLIC_KEY
+Endpoint = REPLACE_WITH_COR_DATA_PUBLIC_IP:51820
+AllowedIPs = 10.10.0.1/32
+PersistentKeepalive = 25
