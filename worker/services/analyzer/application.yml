@@ -1,0 +1,31 @@
+app:
+  name: cor-analyzer
+
+  analysis:
+    profile: default
+    version: 0.1.0
+    max-attempts: 5
+    retry-delay-seconds: 60
+
+  outbox:
+    batch-size: 20
+    claim-timeout-seconds: 60
+    poll-interval-seconds: 1
+
+  redis:
+    stream:
+      name: track-analysis-requests
+      consumer-group: analyzer-service
+      consumer-name: analyzer-1
+      event-type: TRACK_ANALYSIS_REQUESTED
+      batch-size: 1
+      block-timeout-ms: 5000
+      reclaim-idle-time-ms: 1800000
+    status-stream:
+      name: track-analysis-status
+      event-type: TRACK_ANALYSIS_STATUS_CHANGED
+  
+  retry-scheduler:
+    interval-seconds: 30
+    batch-size: 10
+    claim-timeout-seconds: 300
