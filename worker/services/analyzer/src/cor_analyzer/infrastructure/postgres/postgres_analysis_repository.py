@@ -14,16 +14,24 @@ from cor_analyzer.domain.ports.analysis_repository import AnalysisRepository
 from cor_analyzer.infrastructure.postgres.postgres_connection import PostgresConnection
 
 _EVENT_TYPE = "TRACK_ANALYSIS_STATUS_CHANGED"
+_REQUEST_EVENT_TYPE = "TRACK_ANALYSIS_REQUESTED"
 
 
 class PostgresAnalysisRepository(AnalysisRepository):
-    def __init__(self, connection: PostgresConnection) -> None:
+    def __init__(
+        self,
+        connection: PostgresConnection,
+        request_destination: str,
+        status_destination: str,
+    ) -> None:
         self._connection = connection
+        self._request_destination = request_destination
+        self._status_destination = status_destination
 
     def create_analysis(
         self,
         track_file_id: UUID,
-        audio_hash: str,
+        audio_hash: str | None,
         analysis_profile: str,
         analyzer_version: str,
     ) -> None:
@@ -67,14 +75,11 @@ class PostgresAnalysisRepository(AnalysisRepository):
                 analyzed_at = NULL,
                 updated_at = NOW()
             WHERE (
-                track_analysis.audio_hash,
-                track_analysis.analysis_profile,
-                track_analysis.analyzer_version
-            ) IS DISTINCT FROM (
-                EXCLUDED.audio_hash,
-                EXCLUDED.analysis_profile,
-                EXCLUDED.analyzer_version
+                EXCLUDED.audio_hash IS NOT NULL
+                AND track_analysis.audio_hash IS DISTINCT FROM EXCLUDED.audio_hash
             )
+            OR track_analysis.analysis_profile IS DISTINCT FROM EXCLUDED.analysis_profile
+            OR track_analysis.analyzer_version IS DISTINCT FROM EXCLUDED.analyzer_version
         """
 
         params = {
@@ -136,6 +141,7 @@ class PostgresAnalysisRepository(AnalysisRepository):
         self,
         result: AnalysisResult,
         event: AnalysisStatusEvent,
+        audio_hash: str | None,
     ) -> None:
         query = """
             UPDATE track_analysis
@@ -151,6 +157,7 @@ class PostgresAnalysisRepository(AnalysisRepository):
                 key_strength = %(key_strength)s,
                 status = %(completed)s,
                 processing_started_at = NULL,
+                audio_hash = %(audio_hash)s,
                 analyzed_at = NOW(),
                 updated_at = NOW(),
                 error_code = NULL,
@@ -165,6 +172,7 @@ class PostgresAnalysisRepository(AnalysisRepository):
             **asdict(result),
             "completed": AnalysisStatus.COMPLETED,
             "processing": AnalysisStatus.PROCESSING,
+            "audio_hash": audio_hash,
         }
 
         with self._connection.pool.connection() as conn:
@@ -187,12 +195,14 @@ class PostgresAnalysisRepository(AnalysisRepository):
         max_attempts: int,
         base_delay: timedelta,
         event: AnalysisStatusEvent,
+        audio_hash: str | None,
     ) -> None:
         query = """
             UPDATE track_analysis
             SET status = %(failed)s,
                 error_code = %(error_code)s,
                 error_message = %(error_message)s,
+                audio_hash = %(audio_hash)s,
                 next_retry_at = CASE
                     WHEN %(error_code)s = %(hash_mismatch)s THEN NULL
                     WHEN attempt_count < %(max_attempts)s
@@ -217,6 +227,7 @@ class PostgresAnalysisRepository(AnalysisRepository):
             "base_delay": base_delay,
             "hash_mismatch": AnalysisErrorCode.HASH_MISMATCH,
             "processing": AnalysisStatus.PROCESSING,
+            "audio_hash": audio_hash,
         }
 
         with self._connection.pool.connection() as conn:
@@ -346,6 +357,43 @@ class PostgresAnalysisRepository(AnalysisRepository):
 
         return payload
 
+    def _insert_analysis_request_event(
+        self,
+        conn,
+        track_file_id: UUID,
+        storage_key: str,
+    ) -> None:
+        query = """
+            INSERT INTO analysis_outbox (
+                id,
+                event_type,
+                destination,
+                aggregate_id,
+                payload
+            )
+            VALUES (
+                %(id)s,
+                %(event_type)s,
+                %(destination)s,
+                %(aggregate_id)s,
+                %(payload)s
+            )
+        """
+
+        conn.execute(
+            query,
+            {
+                "id": uuid4(),
+                "event_type": _REQUEST_EVENT_TYPE,
+                "destination": self._request_destination,
+                "aggregate_id": track_file_id,
+                "payload": Jsonb({
+                    "trackFileId": str(track_file_id),
+                    "storageKey": storage_key,
+                    "audioHash": None,
+                }),
+            },
+        )
 
     def _insert_status_event(
         self,
@@ -356,12 +404,14 @@ class PostgresAnalysisRepository(AnalysisRepository):
             INSERT INTO analysis_outbox (
                 id,
                 event_type,
+                destination,
                 aggregate_id,
                 payload
             )
             VALUES (
                 %(id)s,
                 %(event_type)s,
+                %(destination)s,
                 %(aggregate_id)s,
                 %(payload)s
             )
@@ -372,7 +422,92 @@ class PostgresAnalysisRepository(AnalysisRepository):
             {
                 "id": uuid4(),
                 "event_type": _EVENT_TYPE,
+                "destination": self._status_destination,
                 "aggregate_id": event.track_file_id,
                 "payload": Jsonb(self._serialize_status_event(event)),
             },
         )
+
+    def schedule_missing_analyses(
+        self,
+        batch_size: int,
+        analysis_profile: str,
+        analyzer_version: str,
+    ) -> int:
+        query = """
+            WITH candidates AS MATERIALIZED (
+                SELECT
+                    tf.id AS track_file_id,
+                    tf.storage_key
+                FROM track_files tf
+                WHERE tf.status = %(ready)s
+                AND tf.storage_key IS NOT NULL
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM track_analysis ta
+                    WHERE ta.track_file_id = tf.id
+                )
+                ORDER BY tf.id
+                LIMIT %(batch_size)s
+                FOR UPDATE OF tf SKIP LOCKED
+            ),
+            inserted AS (
+                INSERT INTO track_analysis (
+                    track_file_id,
+                    audio_hash,
+                    analysis_profile,
+                    analyzer_version,
+                    status
+                )
+                SELECT
+                    track_file_id,
+                    NULL,
+                    %(analysis_profile)s,
+                    %(analyzer_version)s,
+                    %(pending)s
+                FROM candidates
+                ON CONFLICT (track_file_id) DO NOTHING
+                RETURNING track_file_id
+            ),
+            outbox_inserted AS (
+                INSERT INTO analysis_outbox (
+                    id,
+                    event_type,
+                    destination,
+                    aggregate_id,
+                    payload
+                )
+                SELECT
+                    gen_random_uuid(),
+                    %(event_type)s,
+                    %(destination)s,
+                    inserted.track_file_id,
+                    jsonb_build_object(
+                        'trackFileId', inserted.track_file_id::text,
+                        'storageKey', candidates.storage_key,
+                        'audioHash', NULL
+                    )
+                FROM inserted
+                JOIN candidates
+                    ON candidates.track_file_id = inserted.track_file_id
+                RETURNING id
+            )
+            SELECT COUNT(*) AS scheduled_count
+            FROM outbox_inserted
+        """
+
+        params = {
+            "ready": "READY",
+            "batch_size": batch_size,
+            "analysis_profile": analysis_profile,
+            "analyzer_version": analyzer_version,
+            "pending": "PENDING",
+            "event_type": _REQUEST_EVENT_TYPE,
+            "destination": self._request_destination,
+        }
+
+        with self._connection.pool.connection() as conn:
+            with conn.transaction():
+                row = conn.execute(query, params).fetchone()
+
+        return row[0]

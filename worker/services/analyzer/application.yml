@@ -3,7 +3,7 @@ app:
 
   analysis:
     profile: default
-    version: 0.1.0
+    version: 1.0.0
     max-attempts: 5
     retry-delay-seconds: 60
 
@@ -29,3 +29,8 @@ app:
     interval-seconds: 30
     batch-size: 10
     claim-timeout-seconds: 300
+  
+  missing-analysis-scheduler:
+    interval-seconds: 86400
+    batch-size: 100
+    

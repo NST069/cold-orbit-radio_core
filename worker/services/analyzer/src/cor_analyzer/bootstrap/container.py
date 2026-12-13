@@ -20,6 +20,8 @@ from cor_analyzer.infrastructure.redis.stream_consumer import RedisStreamConsume
 from cor_analyzer.infrastructure.redis.stream_publisher import RedisStreamPublisher
 from cor_analyzer.infrastructure.redis.analysis_request_publisher import RedisAnalysisRequestPublisher
 from cor_analyzer.application.services.retry_scheduler import RetryScheduler
+from cor_analyzer.application.services.schedule_missing_analyses import ScheduleMissingAnalyses
+from cor_analyzer.application.services.missing_analysis_scheduler import MissingAnalysisScheduler
 
 from cor_analyzer.infrastructure.s3.s3_audio_storage import S3AudioStorage
 from cor_analyzer.infrastructure.s3.s3_connection import S3Connection
@@ -38,7 +40,11 @@ class Container:
         self.postgres = PostgresConnection(PostgresConfig.from_env())
         self.redis = RedisConnection(RedisConfig.from_env())
 
-        self.repository = PostgresAnalysisRepository(self.postgres)
+        self.repository = PostgresAnalysisRepository(
+            connection=self.postgres,
+            request_destination=self.config.redis_stream.name,
+            status_destination=self.config.redis_status_stream.name,
+        )
         self.outbox_repository = PostgresOutboxRepository(self.postgres)
 
         self.s3config = S3Config.from_env()
@@ -55,6 +61,11 @@ class Container:
             stream_name=self.config.redis_stream.name,
         )
 
+        self.status_stream_publisher = RedisStreamPublisher(
+            connection=self.redis,
+            stream_name=self.config.redis_status_stream.name,
+        )
+
         self.analysis_request_publisher = RedisAnalysisRequestPublisher(
             event_type=self.config.redis_stream.event_type,
             publisher=self.publisher,
@@ -67,9 +78,14 @@ class Container:
 
         self.outbox_publisher = OutboxPublisher(
             repository=self.outbox_repository,
-            publisher=self.status_stream_publisher,
+            publishers={
+                self.config.redis_stream.name: self.publisher,
+                self.config.redis_status_stream.name: self.status_stream_publisher,
+            },
             batch_size=self.config.outbox_config.batch_size,
-            claim_timeout=timedelta(seconds=self.config.outbox_config.claim_timeout_seconds),
+            claim_timeout=timedelta(
+                seconds=self.config.outbox_config.claim_timeout_seconds,
+            ),
         )
 
         self.analyze_track_service = AnalyzeTrackService(
@@ -102,6 +118,18 @@ class Container:
             ),
         )
 
+        self.schedule_missing_analyses = ScheduleMissingAnalyses(
+            repository=self.repository,
+            analysis_profile=self.config.analysis.profile,
+            analyzer_version=self.config.analysis.version,
+        )
+
+        self.missing_analysis_scheduler = MissingAnalysisScheduler(
+            service=self.schedule_missing_analyses,
+            interval_seconds=self.config.missing_analysis_scheduler.interval_seconds,
+            batch_size=self.config.missing_analysis_scheduler.batch_size,
+        )
+
         self.outbox_stop_event = Event()
         self.outbox_thread = Thread(
             target=self._run_outbox_publisher,
@@ -114,6 +142,12 @@ class Container:
             target=self.retry_scheduler.run,
             args=(self.scheduler_stop_event,),
             name="retry-scheduler",
+            daemon=True,
+        )
+        self.missing_analysis_scheduler_thread = Thread(
+            target=self.missing_analysis_scheduler.run,
+            args=(self.scheduler_stop_event,),
+            name="missing-analysis-scheduler",
             daemon=True,
         )
 
@@ -130,6 +164,7 @@ class Container:
         logger.debug("S3 connection established")
 
         self.scheduler_thread.start()
+        self.missing_analysis_scheduler_thread.start()
         self.outbox_thread.start()
 
     def close(self) -> None:
@@ -139,6 +174,9 @@ class Container:
 
         if self.scheduler_thread.is_alive():
             self.scheduler_thread.join(timeout=10)
+
+        if self.missing_analysis_scheduler_thread.is_alive():
+            self.missing_analysis_scheduler_thread.join(timeout=10)
 
         if self.outbox_thread.is_alive():
             self.outbox_thread.join(timeout=10)

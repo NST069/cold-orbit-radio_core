@@ -1,6 +1,6 @@
 CREATE TABLE track_analysis (
     track_file_id UUID PRIMARY KEY,
-    audio_hash VARCHAR(64) NOT NULL,
+    audio_hash VARCHAR(64),
     analysis_profile VARCHAR(32) NOT NULL,
     analyzer_version VARCHAR(32) NOT NULL,
 

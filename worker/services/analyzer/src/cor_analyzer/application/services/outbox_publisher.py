@@ -12,12 +12,12 @@ class OutboxPublisher:
     def __init__(
         self,
         repository: OutboxRepository,
-        publisher: RedisStreamPublisher,
+        publishers: dict[str, RedisStreamPublisher],
         batch_size: int,
         claim_timeout: timedelta,
     ) -> None:
         self._repository = repository
-        self._publisher = publisher
+        self._publishers = publishers
         self._batch_size = batch_size
         self._claim_timeout = claim_timeout
 
@@ -40,11 +40,36 @@ class OutboxPublisher:
                 payload=event.payload,
             )
 
+            publisher = self._publishers.get(event.destination)
+
+            if publisher is None:
+                error = f"Unknown outbox destination: {event.destination}"
+
+                self._repository.mark_failed(
+                    event_id=event.event_id,
+                    claim_token=claimed_event.claim_token,
+                    error=error,
+                )
+
+                logger.error(
+                    "Failed to publish outbox event %s: %s",
+                    event.event_id,
+                    error,
+                )
+                continue
+
             try:
-                self._publisher.publish(stream_event)
-                logger.debug("Published event %s", event.event_id)
+                publisher.publish(stream_event)
+                logger.debug(
+                    "Published event %s to %s",
+                    event.event_id,
+                    event.destination,
+                )
             except Exception as error:
-                logger.exception( "Failed to publish outbox event %s", event.event_id,)
+                logger.exception(
+                    "Failed to publish outbox event %s",
+                    event.event_id,
+                )
 
                 self._repository.mark_failed(
                     event_id=event.event_id,

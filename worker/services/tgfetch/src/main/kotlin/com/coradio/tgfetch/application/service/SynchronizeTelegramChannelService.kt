@@ -71,7 +71,7 @@ class SynchronizeTelegramChannelService(
             startedAt,
             Instant.now()
         )
-        log.info { "Synchronization completed in ${duration.toSeconds()}s. Summary: $summary" }
+        log.info { "Synchronization completed in ${duration.toMillis()}ms. Summary: $summary" }
 
         return summary
     }

@@ -35,6 +35,10 @@ class RetrySchedulerConfig:
     batch_size: int
     claim_timeout_seconds: int
 
+@dataclass(frozen=True)
+class MissingAnalysisSchedulerConfig:
+    interval_seconds: int
+    batch_size: int
 
 @dataclass(frozen=True)
 class AppConfig:
@@ -44,3 +48,4 @@ class AppConfig:
     redis_stream: RedisStreamConfig
     redis_status_stream: RedisStatusStreamConfig
     retry_scheduler: RetrySchedulerConfig
+    missing_analysis_scheduler: MissingAnalysisSchedulerConfig

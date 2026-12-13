@@ -51,7 +51,18 @@ class AnalyzeTrackService:
 
         try:
             with self._storage.download(command.storage_key) as file_path:
-                self._verify_hash(file_path, command.audio_hash)
+                try:
+                    actual_hash = calculate_sha256(file_path)
+                except OSError as error:
+                    raise AnalysisError(
+                        AnalysisErrorCode.FILE_READ_FAILED,
+                        str(error),
+                    ) from error
+
+                audio_hash = actual_hash
+
+                if command.audio_hash is not None:
+                    self._verify_hash(actual_hash, command.audio_hash)
 
                 try:
                     features = self._analyzer.analyze(file_path)
@@ -64,7 +75,7 @@ class AnalyzeTrackService:
                     ) from error
 
         except AnalysisError as error:
-            self._fail(command.track_file_id, command.audio_hash, error)
+            self._fail(command.track_file_id, audio_hash, error)
             return AnalysisOutcome.FAILED
 
         except OSError as error:
@@ -72,7 +83,7 @@ class AnalyzeTrackService:
                 AnalysisErrorCode.S3_DOWNLOAD_FAILED,
                 str(error),
             )
-            self._fail(command.track_file_id, command.audio_hash, analysis_error)
+            self._fail(command.track_file_id, audio_hash, analysis_error)
             return AnalysisOutcome.FAILED
 
         except Exception as error:
@@ -80,12 +91,12 @@ class AnalyzeTrackService:
                 AnalysisErrorCode.INTERNAL_ERROR,
                 str(error),
             )
-            self._fail(command.track_file_id, command.audio_hash, analysis_error)
+            self._fail(command.track_file_id, audio_hash, analysis_error)
             return AnalysisOutcome.FAILED
 
         result = AnalysisResult(
             track_file_id=command.track_file_id,
-            audio_hash=command.audio_hash,
+            audio_hash=audio_hash,
             analysis_profile=self._analysis_profile,
             analyzer_version=self._analyzer_version,
             **asdict(features),
@@ -93,26 +104,20 @@ class AnalyzeTrackService:
 
         event = AnalysisStatusEvent(
             track_file_id=command.track_file_id,
-            audio_hash=command.audio_hash,
+            audio_hash=audio_hash,
             status=AnalysisStatus.COMPLETED,
         )
 
         self._repository.complete_analysis(
             result=result,
             event=event,
+            audio_hash=audio_hash,
         )
 
         return AnalysisOutcome.COMPLETED
 
     @staticmethod
-    def _verify_hash(file_path: Path, expected_hash: str) -> None:
-        try:
-            actual_hash = calculate_sha256(file_path)
-        except OSError as error:
-            raise AnalysisError(
-                AnalysisErrorCode.FILE_READ_FAILED,
-                str(error),
-            ) from error
+    def _verify_hash(actual_hash: str, expected_hash: str) -> None:
 
         if actual_hash.lower() != expected_hash.lower():
             raise AnalysisError(
@@ -136,4 +141,5 @@ class AnalyzeTrackService:
             max_attempts=self._max_attempts,
             base_delay=self._base_delay,
             event=event,
+            audio_hash=audio_hash,
         )

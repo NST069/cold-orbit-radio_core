@@ -2,6 +2,7 @@ CREATE TABLE analysis_outbox (
     id UUID PRIMARY KEY,
     event_type VARCHAR(64) NOT NULL,
     aggregate_id UUID NOT NULL,
+    destination VARCHAR(128) NOT NULL,
     payload JSONB NOT NULL,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

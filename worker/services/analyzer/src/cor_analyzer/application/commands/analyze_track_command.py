@@ -6,4 +6,4 @@ from uuid import UUID
 class AnalyzeTrackCommand:
     track_file_id: UUID
     storage_key: str
-    audio_hash: str
+    audio_hash: str | None = None

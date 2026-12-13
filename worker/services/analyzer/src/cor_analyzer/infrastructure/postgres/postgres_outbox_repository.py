@@ -41,6 +41,7 @@ class PostgresOutboxRepository(OutboxRepository):
                 RETURNING
                     outbox.id,
                     outbox.event_type,
+                    outbox.destination,
                     outbox.aggregate_id,
                     outbox.payload,
                     outbox.created_at,
@@ -65,6 +66,7 @@ class PostgresOutboxRepository(OutboxRepository):
                 event=OutboxEvent(
                     event_id=row["id"],
                     event_type=row["event_type"],
+                    destination=row["destination"],
                     aggregate_id=row["aggregate_id"],
                     payload=row["payload"],
                     created_at=row["created_at"],

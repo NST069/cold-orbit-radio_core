@@ -12,7 +12,7 @@ class AnalysisRepository(Protocol):
     def create_analysis(
         self,
         track_file_id: UUID,
-        audio_hash: str,
+        audio_hash: str | None,
         analysis_profile: str,
         analyzer_version: str,
     ) -> None: ...
@@ -27,6 +27,7 @@ class AnalysisRepository(Protocol):
         self,
         result: AnalysisResult,
         event: AnalysisStatusEvent,
+        audio_hash: str | None,
     ) -> None: ...
 
     def fail_analysis(
@@ -37,6 +38,7 @@ class AnalysisRepository(Protocol):
         max_attempts: int,
         base_delay: timedelta,
         event: AnalysisStatusEvent,
+        audio_hash: str | None,
     ) -> None: ...
 
     def recover_stuck_analyses(self, max_attempts: int) -> int: ...
@@ -51,3 +53,11 @@ class AnalysisRepository(Protocol):
         self,
         track_file_id: UUID,
     ) -> None: ...
+
+    def schedule_missing_analyses(
+        self,
+        batch_size: int,
+        analysis_profile: str,
+        analyzer_version: str,
+    ) -> int:
+        ...

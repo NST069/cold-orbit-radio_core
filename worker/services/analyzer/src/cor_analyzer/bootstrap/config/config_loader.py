@@ -10,6 +10,7 @@ from cor_analyzer.bootstrap.config.app_config import (
     RedisStreamConfig,
     RedisStatusStreamConfig,
     RetrySchedulerConfig,
+    MissingAnalysisSchedulerConfig,
 )
 
 
@@ -22,6 +23,7 @@ def load_config(path: Path) -> AppConfig:
     outbox = app["outbox"]
     redis_stream = app["redis"]["stream"]
     redis_status_stream = app["redis"]["status-stream"]
+    missing_analysis_scheduler = app["missing-analysis-scheduler"]
 
     return AppConfig(
         name=app["name"],
@@ -53,5 +55,9 @@ def load_config(path: Path) -> AppConfig:
             interval_seconds=data["app"]["retry-scheduler"]["interval-seconds"],
             batch_size=data["app"]["retry-scheduler"]["batch-size"],
             claim_timeout_seconds=data["app"]["retry-scheduler"]["claim-timeout-seconds"],
+        ),
+        missing_analysis_scheduler=MissingAnalysisSchedulerConfig(
+            interval_seconds=missing_analysis_scheduler["interval-seconds"],
+            batch_size=missing_analysis_scheduler["batch-size"],
         ),
     )
