@@ -49,4 +49,7 @@ public interface TrackQueueRepositoryPort {
     List<TrackQueueItem> findAllQueuedOrPlayingOrderByCreatedAt();
 
     boolean existsByStatusIn(List<PlaybackStatus> statuses);
+
+    Optional<TrackQueueItem> findLastQueuedTrack();
+
 }

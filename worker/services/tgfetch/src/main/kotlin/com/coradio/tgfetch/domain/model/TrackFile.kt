@@ -1,5 +1,6 @@
 package com.coradio.tgfetch.domain.model
 
+import com.coradio.tgfetch.domain.enums.AnalysisStatus
 import com.coradio.tgfetch.domain.enums.TrackFileStatus
 import com.coradio.tgfetch.domain.port.out.telegram.TelegramTrackData
 import java.time.Instant
@@ -16,6 +17,8 @@ data class TrackFile(
     var mimeType: String,
     var status: TrackFileStatus? = null,
     var retryCount: Int = 0,
+    var analysisStatus: AnalysisStatus? = null,
+    var analysisStartedAt: Instant? = null,
     var lastDownloadAttemptAt: Instant? = null,
 ) {
     fun changeStatus(newStatus: TrackFileStatus) {

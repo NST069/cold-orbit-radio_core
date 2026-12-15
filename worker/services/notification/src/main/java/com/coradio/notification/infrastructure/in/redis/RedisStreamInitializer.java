@@ -54,8 +54,7 @@ public class RedisStreamInitializer {
                             group
                     );
 
-            log.info("Created Redis consumer group {} for stream {}", group, stream
-            );
+            log.info("Created Redis consumer group {} for stream {}", group, stream);
 
         } catch (Exception e) {
             if (isGroupAlreadyExists(e)) {

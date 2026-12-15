@@ -1,10 +1,11 @@
 package com.coradio.rotation.application.service;
 
-import com.coradio.rotation.application.dto.TrackInfo;
+import com.coradio.rotation.domain.model.TrackInfo;
 import com.coradio.rotation.domain.enums.PlaybackStatus;
 import com.coradio.rotation.domain.model.TrackQueueItem;
 import com.coradio.rotation.domain.port.out.persistence.TrackCatalogPort;
 import com.coradio.rotation.domain.port.out.persistence.TrackQueueRepositoryPort;
+import com.coradio.rotation.domain.port.out.scrobbler.ErrorEventPublisher;
 import com.coradio.rotation.domain.port.out.storage.StorageGatewayPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,12 +22,12 @@ import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.anyString;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
 
 @ExtendWith(MockitoExtension.class)
 class PrepareTracksServiceTest {
@@ -39,6 +40,9 @@ class PrepareTracksServiceTest {
 
     @Mock
     private StorageGatewayPort storageGateway;
+
+    @Mock
+    private ErrorEventPublisher errorEventPublisher;
 
     @InjectMocks
     private PrepareTracksService service;
@@ -58,7 +62,7 @@ class PrepareTracksServiceTest {
         UUID trackId = UUID.randomUUID();
         UUID queueId = UUID.randomUUID();
         TrackQueueItem queueItem = new TrackQueueItem(queueId, trackId, PlaybackStatus.CREATED, null, Instant.now(), null);
-        TrackInfo trackInfo = new TrackInfo(trackId, "Artist", "Title", "", 180, "storage-key");
+        TrackInfo trackInfo = new TrackInfo(trackId, "Artist", "Title", "", 180, "storage-key", null);
 
         when(trackQueueRepository.findAllByStatus(PlaybackStatus.CREATED)).thenReturn(List.of(queueItem));
         when(trackCatalogPort.findById(trackId)).thenReturn(Optional.of(trackInfo));
@@ -81,6 +85,7 @@ class PrepareTracksServiceTest {
 
         when(trackQueueRepository.findAllByStatus(PlaybackStatus.CREATED)).thenReturn(List.of(queueItem));
         when(trackCatalogPort.findById(trackId)).thenReturn(Optional.empty());
+        doNothing().when(errorEventPublisher).publish(any(), any());
 
         service.prepareTracks();
 
@@ -94,11 +99,12 @@ class PrepareTracksServiceTest {
         UUID trackId = UUID.randomUUID();
         UUID queueId = UUID.randomUUID();
         TrackQueueItem queueItem = new TrackQueueItem(queueId, trackId, PlaybackStatus.CREATED, null, Instant.now(), null);
-        TrackInfo trackInfo = new TrackInfo(trackId, "Artist", "Title", "", 180, "storage-key");
+        TrackInfo trackInfo = new TrackInfo(trackId, "Artist", "Title", "", 180, "storage-key", null);
 
         when(trackQueueRepository.findAllByStatus(PlaybackStatus.CREATED)).thenReturn(List.of(queueItem));
         when(trackCatalogPort.findById(trackId)).thenReturn(Optional.of(trackInfo));
         when(storageGateway.downloadFile("storage-key")).thenReturn("");
+        doNothing().when(errorEventPublisher).publish(any(), any());
 
         service.prepareTracks();
 
@@ -115,8 +121,8 @@ class PrepareTracksServiceTest {
         UUID queueId2 = UUID.randomUUID();
         TrackQueueItem first = new TrackQueueItem(queueId1, trackId1, PlaybackStatus.CREATED, null, Instant.now(), null);
         TrackQueueItem second = new TrackQueueItem(queueId2, trackId2, PlaybackStatus.CREATED, null, Instant.now(), null);
-        TrackInfo track1 = new TrackInfo(trackId1, "Artist 1", "Title 1", "", 180, "storage-key-1");
-        TrackInfo track2 = new TrackInfo(trackId2, "Artist 2", "Title 2", "", 200, "storage-key-2");
+        TrackInfo track1 = new TrackInfo(trackId1, "Artist 1", "Title 1", "", 180, "storage-key-1", null);
+        TrackInfo track2 = new TrackInfo(trackId2, "Artist 2", "Title 2", "", 200, "storage-key-2", null);
 
         when(trackQueueRepository.findAllByStatus(PlaybackStatus.CREATED)).thenReturn(List.of(first, second));
         when(trackCatalogPort.findById(trackId1)).thenReturn(Optional.of(track1));

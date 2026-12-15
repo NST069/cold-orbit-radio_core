@@ -1,0 +1,14 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-columns-track_files
+      author: NiKryukov
+      changes:
+        - addColumn:
+            tableName: track_files
+            columns:
+              - column:
+                  name: analysis_status
+                  type: varchar(20)
+              - column:
+                  name: analysis_started_at
+                  type: timestamptz

@@ -1,5 +1,6 @@
 package com.coradio.tgfetch.infrastructure.out.persistence.repository
 
+import com.coradio.tgfetch.domain.enums.AnalysisStatus
 import com.coradio.tgfetch.domain.enums.TrackFileStatus
 import com.coradio.tgfetch.infrastructure.out.persistence.entity.TrackEntity
 import com.coradio.tgfetch.infrastructure.out.persistence.entity.TrackFileEntity
@@ -8,6 +9,7 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 import java.util.Optional
 import java.util.UUID
 
@@ -82,4 +84,17 @@ interface TrackFileRepository : JpaRepository<TrackFileEntity, UUID> {
     """
     )
     fun incrementRetry(id: UUID)
+
+    @Modifying
+    @Transactional
+    @Query(
+        """
+        update TrackFileEntity t
+        set t.analysisStatus = :status,
+            t.analysisStartedAt = :startedAt
+        where t.id = :id
+    """
+    )
+    fun updateAnalysisStatus(id: UUID, status: AnalysisStatus, startedAt: Instant?): Int
+
 }

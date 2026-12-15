@@ -136,4 +136,7 @@ public interface TrackQueueRepository extends JpaRepository<TrackQueueEntity, UU
     List<TrackQueueEntity> findAllQueuedOrPlayingOrderByCreatedAt();
 
     boolean existsByStatusIn(List<PlaybackStatus> statuses);
+
+    Optional<TrackQueueEntity> findFirstByStatusOrderByCreatedAtDesc(PlaybackStatus status);
+
 }

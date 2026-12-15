@@ -5,6 +5,7 @@ import com.coradio.rotation.domain.enums.PlaybackStatus;
 import com.coradio.rotation.domain.port.in.PlaybackResyncUseCase;
 import com.coradio.rotation.domain.port.out.liquidsoap.PlaybackEnginePort;
 import com.coradio.rotation.domain.port.out.persistence.TrackQueueRepositoryPort;
+import com.coradio.rotation.domain.port.out.scrobbler.ErrorEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -12,6 +13,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
+import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -28,6 +31,9 @@ class MonitorPlaybackServiceTest {
 
     @Mock
     private PlaybackResyncUseCase playbackResyncService;
+
+    @Mock
+    private ErrorEventPublisher errorEventPublisher;
 
     @InjectMocks
     private MonitorPlaybackService service;
@@ -62,6 +68,7 @@ class MonitorPlaybackServiceTest {
     void shouldNotFailWhenPlaybackEngineThrowsException() {
 
         when(playbackEngine.getQueueLength()).thenThrow(new PlaybackPreparationException("Liquidsoap unavailable"));
+        doNothing().when(errorEventPublisher).publish(any(), any());
 
         service.monitorPlayback();
 

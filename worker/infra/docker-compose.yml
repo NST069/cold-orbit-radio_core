@@ -19,7 +19,7 @@ services:
       - cornet
 
   tgfetch:
-    image: cor-tgfetch:1.0.2
+    image: cor-tgfetch:1.1.0
     container_name: cor-tgfetch
     restart: unless-stopped
     depends_on:
@@ -63,6 +63,14 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+    networks:
+      - cornet
+    
+  analyzer:
+    image: cor-analyzer:1.0.0
+    container_name: cor-analyzer
+    restart: unless-stopped
+    env_file: .env
     networks:
       - cornet
   

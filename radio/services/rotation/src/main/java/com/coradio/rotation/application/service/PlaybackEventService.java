@@ -1,6 +1,6 @@
 package com.coradio.rotation.application.service;
 
-import com.coradio.rotation.application.dto.TrackInfo;
+import com.coradio.rotation.domain.model.TrackInfo;
 import com.coradio.rotation.application.dto.request.LiquidsoapRequest;
 import com.coradio.rotation.application.exception.QueueItemNotFoundException;
 import com.coradio.rotation.application.exception.TrackNotFoundException;

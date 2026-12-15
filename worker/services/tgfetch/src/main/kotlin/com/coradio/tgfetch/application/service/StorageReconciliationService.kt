@@ -47,7 +47,7 @@ class StorageReconciliationService  (
             startedAt,
             Instant.now()
         )
-        log.info { "Storage reconciliation: orphan cleanup finished in ${duration.toSeconds()}s. Summary: $orphanSummary" }
+        log.info { "Storage reconciliation: orphan cleanup finished in ${duration.toMillis()}ms. Summary: $orphanSummary" }
 
     }
 
@@ -78,7 +78,7 @@ class StorageReconciliationService  (
             startedAt,
             Instant.now()
         )
-        log.info { "Storage reconciliation: missing file repair finished in ${duration.toSeconds()}s. Summary: $missingSummary" }
+        log.info { "Storage reconciliation: missing file repair finished in ${duration.toMillis()}ms. Summary: $missingSummary" }
     }
 
 }
