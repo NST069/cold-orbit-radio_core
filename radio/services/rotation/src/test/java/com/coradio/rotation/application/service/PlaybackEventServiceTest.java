@@ -1,6 +1,6 @@
 package com.coradio.rotation.application.service;
 
-import com.coradio.rotation.application.dto.TrackInfo;
+import com.coradio.rotation.domain.model.TrackInfo;
 import com.coradio.rotation.application.dto.request.LiquidsoapRequest;
 import com.coradio.rotation.domain.context.NowPlayingStateContext;
 import com.coradio.rotation.domain.context.RecentTracksStateContext;
@@ -81,7 +81,8 @@ class PlaybackEventServiceTest {
                 "ATLAS",
                 "",
                 100,
-                "1234.mp3"
+                "1234.mp3",
+                null
         );
 
         when(trackQueueRepository.findByLocalPath(request.uri())).thenReturn(Optional.of(queueItem));
@@ -149,7 +150,8 @@ class PlaybackEventServiceTest {
                 "ATLAS",
                 "",
                 100,
-                "1234.mp3"
+                "1234.mp3",
+                null
         );
 
         when(nowPlayingStateContext.getCurrentTrack()).thenReturn(track);

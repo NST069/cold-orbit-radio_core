@@ -1,10 +1,12 @@
 package com.coradio.tgfetch.application.service
 
 import com.coradio.tgfetch.domain.enums.TrackFileStatus
+import com.coradio.tgfetch.domain.model.AnalyzeTrackPayload
 import com.coradio.tgfetch.domain.model.mapper.ExtensionMapper
 import com.coradio.tgfetch.domain.model.valueobject.DownloadSummary
 import com.coradio.tgfetch.domain.model.view.TrackFileJobView
 import com.coradio.tgfetch.domain.port.`in`.DownloadPendingTrackFilesUseCase
+import com.coradio.tgfetch.domain.port.`in`.ScheduleTrackAnalysisUseCase
 import com.coradio.tgfetch.domain.port.out.persistence.TrackFileRepositoryPort
 import com.coradio.tgfetch.domain.port.out.storage.AudioMetadataServicePort
 import com.coradio.tgfetch.domain.port.out.storage.StorageGatewayPort
@@ -14,6 +16,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging.logger
 import org.springframework.stereotype.Service
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -24,6 +27,7 @@ class DownloadPendingTrackFilesService(
     private val telegramGateway: TelegramGatewayPort,
     private val storageGateway: StorageGatewayPort,
     private val audioMetadataService: AudioMetadataServicePort,
+    private val scheduleTrackAnalysisService: ScheduleTrackAnalysisUseCase,
 ): DownloadPendingTrackFilesUseCase {
 
     private val log = logger {}
@@ -56,6 +60,17 @@ class DownloadPendingTrackFilesService(
                         }
                         storageGateway.upload(storageKey, file)
                         markReady(trackFile.id, storageKey)
+
+                        val audioHash = calculateSha256(file)
+
+                        scheduleTrackAnalysisService.execute(
+                            AnalyzeTrackPayload(
+                                trackFileId = trackFile.id,
+                                storageKey = storageKey,
+                                audioHash = audioHash
+                            )
+                        )
+
                         Files.deleteIfExists(file)
                         telegramGateway.removeFile(downloadResponse.fileId)
                         log.debug { "Downloaded ${trackFile.artist} by ${trackFile.title}" }
@@ -72,7 +87,7 @@ class DownloadPendingTrackFilesService(
             startedAt,
             Instant.now()
         )
-        log.info { "Download completed in ${duration.toSeconds()}s. Summary: $summary" }
+        log.info { "Download completed in ${duration.toMillis()}ms. Summary: $summary" }
 
         return summary
     }
@@ -106,6 +121,21 @@ class DownloadPendingTrackFilesService(
     private fun resolveExtension(file: TrackFileJobView): String? {
         return file.mimeType?.let(ExtensionMapper::mimeToExt)
             ?: file.fileName?.substringAfterLast('.', "")
+    }
+
+    private fun calculateSha256(file: Path): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+
+        Files.newInputStream(file).use { input ->
+            val buffer = ByteArray(8192)
+            var bytesRead: Int
+
+            while (input.read(buffer).also { bytesRead = it } != -1) {
+                digest.update(buffer, 0, bytesRead)
+            }
+        }
+
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
 }

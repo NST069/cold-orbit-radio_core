@@ -1,8 +1,10 @@
 package com.coradio.tgfetch.domain.port.out.persistence
 
+import com.coradio.tgfetch.domain.enums.AnalysisStatus
 import com.coradio.tgfetch.domain.enums.TrackFileStatus
 import com.coradio.tgfetch.domain.model.TrackFile
 import com.coradio.tgfetch.domain.model.view.TrackFileJobView
+import java.time.Instant
 import java.util.UUID
 
 interface TrackFileRepositoryPort {
@@ -23,4 +25,6 @@ interface TrackFileRepositoryPort {
     fun updateStatus(id: UUID, status: TrackFileStatus, prevStatus: TrackFileStatus): Int
     fun markReady(id: UUID, storageKey: String)
     fun incrementRetry(id: UUID)
+
+    fun updateAnalysisStatus(id: UUID, status: AnalysisStatus, updatedAt: Instant): Int
 }

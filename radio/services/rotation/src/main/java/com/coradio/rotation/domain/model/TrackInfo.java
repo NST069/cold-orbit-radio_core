@@ -1,4 +1,4 @@
-package com.coradio.rotation.application.dto;
+package com.coradio.rotation.domain.model;
 
 import java.util.UUID;
 
@@ -8,6 +8,7 @@ public record TrackInfo(
         String title,
         String album,
         int duration,
-        String storageKey
+        String storageKey,
+        TrackAudioFeatures audioFeatures
 ) {
 }

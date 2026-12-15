@@ -17,6 +17,8 @@ object TrackFileMapper {
         mimeType = trackFileEntity.mimeType,
         status = trackFileEntity.status,
         retryCount = trackFileEntity.retryCount,
+        analysisStatus = trackFileEntity.analysisStatus,
+        analysisStartedAt = trackFileEntity.analysisStartedAt,
         lastDownloadAttemptAt = trackFileEntity.lastDownloadAttemptAt,
     )
 
@@ -41,6 +43,8 @@ object TrackFileMapper {
         this.mimeType = trackFile.mimeType
         this.status = trackFile.status ?: TrackFileStatus.CREATED
         this.retryCount = trackFile.retryCount
+        this.analysisStatus = trackFile.analysisStatus
+        this.analysisStartedAt = trackFile.analysisStartedAt
         this.lastDownloadAttemptAt = trackFile.lastDownloadAttemptAt
     }
 }

@@ -1,5 +1,6 @@
 package com.coradio.tgfetch.infrastructure.out.persistence.adapter
 
+import com.coradio.tgfetch.domain.enums.AnalysisStatus
 import com.coradio.tgfetch.domain.enums.TrackFileStatus
 import com.coradio.tgfetch.domain.model.TrackFile
 import com.coradio.tgfetch.domain.model.view.TrackFileJobView
@@ -9,6 +10,7 @@ import com.coradio.tgfetch.infrastructure.out.persistence.repository.TrackFileRe
 import com.coradio.tgfetch.infrastructure.out.persistence.repository.TrackRepository
 import jakarta.persistence.EntityNotFoundException
 import org.springframework.stereotype.Component
+import java.time.Instant
 import java.util.UUID
 
 @Component
@@ -76,6 +78,14 @@ class TrackFileAdapter(
 
     override fun incrementRetry(id: UUID) {
         trackFileRepository.incrementRetry(id)
+    }
+
+    override fun updateAnalysisStatus(id: UUID, status: AnalysisStatus, updatedAt: Instant): Int {
+        return trackFileRepository.updateAnalysisStatus(
+            id,
+            status,
+            if (status == AnalysisStatus.PROCESSING) Instant.now() else null
+        )
     }
 
 }

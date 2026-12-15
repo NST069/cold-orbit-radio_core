@@ -1,5 +1,6 @@
 package com.coradio.tgfetch.infrastructure.out.persistence.entity
 
+import com.coradio.tgfetch.domain.enums.AnalysisStatus
 import com.coradio.tgfetch.domain.enums.TrackFileStatus
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -56,6 +57,13 @@ class TrackFileEntity {
 
     @Column(name = "last_download_attempt_at")
     var lastDownloadAttemptAt: Instant? = null
+
+    @Column(name = "analysis_status")
+    @Enumerated(EnumType.STRING)
+    var analysisStatus: AnalysisStatus? = null
+
+    @Column(name = "analysis_started_at")
+    var analysisStartedAt: Instant? = null
 
     @OneToOne
     @JoinColumn(name = "track_id", nullable = false)

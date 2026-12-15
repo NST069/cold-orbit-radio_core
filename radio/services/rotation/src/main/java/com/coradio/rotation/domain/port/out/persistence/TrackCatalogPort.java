@@ -1,6 +1,6 @@
 package com.coradio.rotation.domain.port.out.persistence;
 
-import com.coradio.rotation.application.dto.TrackInfo;
+import com.coradio.rotation.domain.model.TrackInfo;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

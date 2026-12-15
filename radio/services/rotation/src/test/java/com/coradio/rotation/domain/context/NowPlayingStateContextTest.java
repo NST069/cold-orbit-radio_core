@@ -1,6 +1,6 @@
 package com.coradio.rotation.domain.context;
 
-import com.coradio.rotation.application.dto.TrackInfo;
+import com.coradio.rotation.domain.model.TrackInfo;
 import com.coradio.rotation.application.dto.response.NowPlayingResponse;
 import org.junit.jupiter.api.Test;
 import java.util.UUID;
@@ -22,6 +22,7 @@ class NowPlayingStateContextTest {
                 "Track",
                 "Album",
                 245,
+                null,
                 null
         );
 

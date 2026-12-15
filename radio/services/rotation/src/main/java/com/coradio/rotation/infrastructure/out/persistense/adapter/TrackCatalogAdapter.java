@@ -1,6 +1,6 @@
 package com.coradio.rotation.infrastructure.out.persistense.adapter;
 
-import com.coradio.rotation.application.dto.TrackInfo;
+import com.coradio.rotation.domain.model.TrackInfo;
 import com.coradio.rotation.domain.port.out.persistence.TrackCatalogPort;
 import com.coradio.rotation.infrastructure.out.persistense.mapper.TrackInfoMapper;
 import lombok.RequiredArgsConstructor;
@@ -32,9 +32,18 @@ public class TrackCatalogAdapter implements TrackCatalogPort {
                     t.title,
                     '' as album, --t.album,
                     t.duration,
-                    tf.storage_key
+                    tf.storage_key,
+                    ta.track_file_id AS analysis_track_file_id,
+                    ta.bpm,
+                    ta.bpm_confidence,
+                    ta.key,
+                    ta.scale,
+                    ta.key_strength
                 FROM tracks t
                 JOIN track_files tf ON tf.track_id = t.id
+                LEFT JOIN track_analysis ta
+                    ON ta.track_file_id = tf.id
+                    AND ta.status = 'COMPLETED'
                 WHERE t.id = :trackId
                 """)
                 .param("trackId", trackId)
@@ -55,9 +64,18 @@ public class TrackCatalogAdapter implements TrackCatalogPort {
                     t.title,
                     '' as album, --t.album,
                     t.duration,
-                    tf.storage_key
+                    tf.storage_key,
+                    ta.track_file_id AS analysis_track_file_id,
+                    ta.bpm,
+                    ta.bpm_confidence,
+                    ta.key,
+                    ta.scale,
+                    ta.key_strength
                 FROM tracks t
                 JOIN track_files tf ON tf.track_id = t.id
+                LEFT JOIN track_analysis ta
+                    ON ta.track_file_id = tf.id
+                    AND ta.status = 'COMPLETED'
                 WHERE tf.status = 'READY'
                 """)
                 .query(mapper)

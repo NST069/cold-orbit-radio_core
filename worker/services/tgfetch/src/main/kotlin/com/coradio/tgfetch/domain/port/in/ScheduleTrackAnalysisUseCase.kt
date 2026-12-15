@@ -1,7 +1,7 @@
 package com.coradio.tgfetch.domain.port.`in`
 
-import java.util.UUID
+import com.coradio.tgfetch.domain.model.AnalyzeTrackPayload
 
 interface ScheduleTrackAnalysisUseCase {
-    fun execute(trackFileId: UUID)
+    fun execute(payload: AnalyzeTrackPayload)
 }
