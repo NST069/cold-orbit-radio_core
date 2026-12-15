@@ -1,6 +1,6 @@
 package com.coradio.rotation.application.service;
 
-import com.coradio.rotation.application.dto.TrackInfo;
+import com.coradio.rotation.domain.model.TrackInfo;
 import com.coradio.rotation.application.exception.FileDownloadingException;
 import com.coradio.rotation.application.exception.PlaybackPreparationException;
 import com.coradio.rotation.application.exception.TrackNotFoundException;

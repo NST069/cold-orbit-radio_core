@@ -5,6 +5,7 @@ import com.coradio.rotation.domain.enums.PlaybackStatus;
 import com.coradio.rotation.domain.model.TrackQueueItem;
 import com.coradio.rotation.domain.port.out.liquidsoap.PlaybackEnginePort;
 import com.coradio.rotation.domain.port.out.persistence.TrackQueueRepositoryPort;
+import com.coradio.rotation.domain.port.out.scrobbler.ErrorEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
@@ -20,6 +21,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -37,6 +39,9 @@ class EnqueueTracksServiceTest {
 
     @Mock
     private PlaybackProperties properties;
+
+    @Mock
+    private ErrorEventPublisher errorEventPublisher;
 
     @InjectMocks
     private EnqueueTracksService service;
@@ -82,6 +87,7 @@ class EnqueueTracksServiceTest {
         when(properties.targetSize()).thenReturn(10);
         when(properties.minSize()).thenReturn(2);
         when(trackQueueRepository.findReadyTracks(10)).thenReturn(List.of(item));
+        doNothing().when(errorEventPublisher).publish(any(), any());
         doThrow(new RuntimeException("Liquidsoap error")).when(playbackEngine).enqueue("/music/1.mp3");
 
         service.enqueueTracks();

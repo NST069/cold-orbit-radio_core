@@ -1,7 +1,8 @@
 package com.coradio.rotation.application.service;
 
-import com.coradio.rotation.application.dto.TrackInfo;
+import com.coradio.rotation.domain.model.TrackInfo;
 import com.coradio.rotation.application.config.QueueProperties;
+import com.coradio.rotation.domain.context.NowPlayingStateContext;
 import com.coradio.rotation.domain.context.RecentTracksStateContext;
 import com.coradio.rotation.domain.enums.PlaybackStatus;
 import com.coradio.rotation.domain.model.TrackQueueItem;
@@ -32,6 +33,8 @@ public class FillQueueService implements FillQueueUseCase {
 
     private final RecentTracksStateContext recentTracksStateContext;
 
+    private final NowPlayingStateContext nowPlayingStateContext;
+
     @Override
     public void fillQueue() {
         int queueSize = trackQueueRepository.countQueued();
@@ -46,12 +49,20 @@ public class FillQueueService implements FillQueueUseCase {
 
         Set<UUID> history = recentTracksStateContext.getRecentTrackIds(candidates.size());
 
-        List<TrackInfo> selected = trackSelectionStrategy.selectTracks(candidates, requiredTracks, history);
+        TrackInfo referenceTrack = findReferenceTrack();
+
+        List<TrackInfo> selected = trackSelectionStrategy.selectTracks(candidates, referenceTrack, requiredTracks, history);
 
         selected.stream()
                 .map(track -> new TrackQueueItem(null, track.id(), PlaybackStatus.CREATED, null, Instant.now(), null))
                 .forEach(trackQueueRepository::save);
         log.debug("Added {} tracks to queue", selected.size());
+    }
+
+    private TrackInfo findReferenceTrack() {
+        return trackQueueRepository.findLastQueuedTrack()
+                .flatMap(item -> trackCatalogPort.findById(item.trackId()))
+                .orElse(nowPlayingStateContext.getCurrentTrack());
     }
 
 }

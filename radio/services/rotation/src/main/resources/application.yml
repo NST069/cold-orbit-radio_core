@@ -74,6 +74,16 @@ rotation:
   playback:
     min-size: 2
     target-size: 10
+  selection:
+    strategy: harmonic
+    harmonic:
+      bpm-range: 10
+      min-bpm-confidence: 0.0
+      min-key-strength: 0.0
+      camelot:
+        allow-same-key: true
+        allow-adjacent: true
+        allow-relative: true
   gc:
     processed-retention: PT1H
     orphan-retention: PT1H

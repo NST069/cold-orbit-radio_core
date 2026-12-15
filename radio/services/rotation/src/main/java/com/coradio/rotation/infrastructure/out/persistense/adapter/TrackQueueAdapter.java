@@ -141,4 +141,11 @@ public class TrackQueueAdapter implements TrackQueueRepositoryPort {
     public boolean existsByStatusIn(List<PlaybackStatus> statuses) {
         return trackQueueRepository.existsByStatusIn(statuses);
     }
+
+    @Override
+    public Optional<TrackQueueItem> findLastQueuedTrack() {
+        return trackQueueRepository.findFirstByStatusOrderByCreatedAtDesc(PlaybackStatus.QUEUED)
+                .map(TrackQueueMapper::toDomain);
+    }
+
 }
