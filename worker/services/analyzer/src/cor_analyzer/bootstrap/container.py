@@ -42,7 +42,9 @@ class Container:
 
         self.repository = PostgresAnalysisRepository(
             connection=self.postgres,
+            request_event_type=self.config.redis_stream.event_type,
             request_destination=self.config.redis_stream.name,
+            status_event_type=self.config.redis_status_stream.event_type,
             status_destination=self.config.redis_status_stream.name,
         )
         self.outbox_repository = PostgresOutboxRepository(self.postgres)

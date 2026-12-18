@@ -15,3 +15,11 @@ class AudioFeatures:
     key: str
     scale: str
     key_strength: float
+
+    danceability: float
+    integrated_loudness: float
+    loudness_range: float
+    dynamic_complexity: float
+    brightness: float
+    bass_ratio: float
+    onset_rate: float
