@@ -52,7 +52,7 @@ services:
       - cornet
 
   minio:
-    image: minio/minio
+    image: pgsty/minio
     container_name: cor-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"

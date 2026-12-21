@@ -6,7 +6,7 @@ import java.util.UUID
 
 data class AnalysisStatusEvent(
     val trackFileId: UUID,
-    val audioHash: String,
+    val audioHash: String? = null,
     val status: AnalysisStatus,
     val errorCode: AnalysisErrorCode? = null,
     val errorMessage: String? = null
