@@ -1,11 +1,9 @@
-package com.coradio.rotation.infrastructure.out.dj;
+package com.coradio.rotation.application.strategy;
 
 import com.coradio.rotation.domain.model.TrackAudioFeatures;
 import com.coradio.rotation.domain.model.TrackInfo;
-import com.coradio.rotation.domain.port.out.dj.TrackSelectionStrategy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -15,20 +13,14 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Component
-@ConditionalOnProperty(
-        prefix = "rotation.selection",
-        name = "strategy",
-        havingValue = "harmonic"
-)
 @RequiredArgsConstructor
 @Slf4j
-public class HarmonicTrackSelectionStrategy implements TrackSelectionStrategy {
+public class HarmonicTrackSelection {
 
     private final TrackSelectionProperties properties;
     private final RandomTrackSelection randomTrackSelection;
     private final CamelotKeyMapper camelotKeyMapper;
 
-    @Override
     public List<TrackInfo> selectTracks(
             List<TrackInfo> candidates,
             TrackInfo referenceTrack,

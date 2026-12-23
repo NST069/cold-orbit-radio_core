@@ -1,7 +1,7 @@
 package com.coradio.rotation.application.service;
 
 import com.coradio.rotation.application.config.PlaybackProperties;
-import com.coradio.rotation.domain.model.ErrorEvent;
+import com.coradio.rotation.domain.model.event.ErrorEvent;
 import com.coradio.rotation.domain.model.TrackQueueItem;
 import com.coradio.rotation.domain.port.in.EnqueueTracksUseCase;
 import com.coradio.rotation.domain.port.out.liquidsoap.PlaybackEnginePort;

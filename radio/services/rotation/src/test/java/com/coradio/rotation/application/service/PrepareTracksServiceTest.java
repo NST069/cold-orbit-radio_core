@@ -61,7 +61,8 @@ class PrepareTracksServiceTest {
     void prepareTracks_validTrack_shouldPrepareTrack() {
         UUID trackId = UUID.randomUUID();
         UUID queueId = UUID.randomUUID();
-        TrackQueueItem queueItem = new TrackQueueItem(queueId, trackId, PlaybackStatus.CREATED, null, Instant.now(), null);
+        UUID strategyId = UUID.randomUUID();
+        TrackQueueItem queueItem = new TrackQueueItem(queueId, trackId, strategyId, PlaybackStatus.CREATED, null, Instant.now(), null);
         TrackInfo trackInfo = new TrackInfo(trackId, "Artist", "Title", "", 180, "storage-key", null);
 
         when(trackQueueRepository.findAllByStatus(PlaybackStatus.CREATED)).thenReturn(List.of(queueItem));
@@ -81,7 +82,8 @@ class PrepareTracksServiceTest {
     void prepareTrack_trackNotFound_shouldMarkFailed() {
         UUID trackId = UUID.randomUUID();
         UUID queueId = UUID.randomUUID();
-        TrackQueueItem queueItem = new TrackQueueItem(queueId, trackId, PlaybackStatus.CREATED, null, Instant.now(), null);
+        UUID strategyId = UUID.randomUUID();
+        TrackQueueItem queueItem = new TrackQueueItem(queueId, trackId, strategyId, PlaybackStatus.CREATED, null, Instant.now(), null);
 
         when(trackQueueRepository.findAllByStatus(PlaybackStatus.CREATED)).thenReturn(List.of(queueItem));
         when(trackCatalogPort.findById(trackId)).thenReturn(Optional.empty());
@@ -98,7 +100,8 @@ class PrepareTracksServiceTest {
     void prepareTrack_downloadError_shouldMarkFailed() {
         UUID trackId = UUID.randomUUID();
         UUID queueId = UUID.randomUUID();
-        TrackQueueItem queueItem = new TrackQueueItem(queueId, trackId, PlaybackStatus.CREATED, null, Instant.now(), null);
+        UUID strategyId = UUID.randomUUID();
+        TrackQueueItem queueItem = new TrackQueueItem(queueId, trackId, strategyId, PlaybackStatus.CREATED, null, Instant.now(), null);
         TrackInfo trackInfo = new TrackInfo(trackId, "Artist", "Title", "", 180, "storage-key", null);
 
         when(trackQueueRepository.findAllByStatus(PlaybackStatus.CREATED)).thenReturn(List.of(queueItem));
@@ -119,8 +122,9 @@ class PrepareTracksServiceTest {
         UUID trackId2 = UUID.randomUUID();
         UUID queueId1 = UUID.randomUUID();
         UUID queueId2 = UUID.randomUUID();
-        TrackQueueItem first = new TrackQueueItem(queueId1, trackId1, PlaybackStatus.CREATED, null, Instant.now(), null);
-        TrackQueueItem second = new TrackQueueItem(queueId2, trackId2, PlaybackStatus.CREATED, null, Instant.now(), null);
+        UUID strategyId = UUID.randomUUID();
+        TrackQueueItem first = new TrackQueueItem(queueId1, trackId1, strategyId, PlaybackStatus.CREATED, null, Instant.now(), null);
+        TrackQueueItem second = new TrackQueueItem(queueId2, trackId2, strategyId, PlaybackStatus.CREATED, null, Instant.now(), null);
         TrackInfo track1 = new TrackInfo(trackId1, "Artist 1", "Title 1", "", 180, "storage-key-1", null);
         TrackInfo track2 = new TrackInfo(trackId2, "Artist 2", "Title 2", "", 200, "storage-key-2", null);
 

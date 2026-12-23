@@ -1,4 +1,4 @@
-package com.coradio.rotation.infrastructure.out.dj;
+package com.coradio.rotation.application.strategy;
 
 import com.coradio.rotation.domain.model.TrackInfo;
 import org.springframework.stereotype.Component;

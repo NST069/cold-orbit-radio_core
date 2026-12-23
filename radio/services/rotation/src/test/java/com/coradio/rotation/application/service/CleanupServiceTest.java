@@ -39,9 +39,9 @@ class CleanupServiceTest {
     @Test
     void cleanupProcessedTracksShouldDeleteFilesAndEntities() {
 
-        TrackQueueItem played = new TrackQueueItem(UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.READY, "/music/a.mp3", Instant.now().minus(1, ChronoUnit.HOURS), Instant.now());
+        TrackQueueItem played = new TrackQueueItem(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.READY, "/music/a.mp3", Instant.now().minus(1, ChronoUnit.HOURS), Instant.now());
 
-        TrackQueueItem failed = new TrackQueueItem(UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.READY, "/music/b.mp3", Instant.now().minus(1, ChronoUnit.HOURS), Instant.now());
+        TrackQueueItem failed = new TrackQueueItem(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),PlaybackStatus.READY, "/music/b.mp3", Instant.now().minus(1, ChronoUnit.HOURS), Instant.now());
 
         when(repository.findAllForDeletionBefore(any()))
                 .thenReturn(List.of(played, failed));
@@ -71,9 +71,9 @@ class CleanupServiceTest {
     @Test
     void cleanupProcessedTracksShouldContinueWhenDeleteFails() {
 
-        TrackQueueItem first = new TrackQueueItem(UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.READY, "/music/a.mp3", Instant.now().minus(1, ChronoUnit.HOURS), Instant.now());
+        TrackQueueItem first = new TrackQueueItem(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.READY, "/music/a.mp3", Instant.now().minus(1, ChronoUnit.HOURS), Instant.now());
 
-        TrackQueueItem second = new TrackQueueItem(UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.READY, "/music/b.mp3", Instant.now().minus(1, ChronoUnit.HOURS), Instant.now());
+        TrackQueueItem second = new TrackQueueItem(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.READY, "/music/b.mp3", Instant.now().minus(1, ChronoUnit.HOURS), Instant.now());
 
         when(repository.findAllForDeletionBefore(any()))
                 .thenReturn(List.of(first, second));

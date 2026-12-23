@@ -1,4 +1,4 @@
-package com.coradio.rotation.domain.model;
+package com.coradio.rotation.domain.model.event;
 
 import java.util.UUID;
 

@@ -1,7 +1,7 @@
 package com.coradio.rotation.infrastructure.out.redis;
 
 import com.coradio.rotation.domain.enums.NotificationEvent;
-import com.coradio.rotation.domain.model.ErrorEvent;
+import com.coradio.rotation.domain.model.event.ErrorEvent;
 import com.coradio.rotation.domain.port.out.scrobbler.ErrorEventPublisher;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;

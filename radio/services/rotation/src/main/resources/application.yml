@@ -75,7 +75,7 @@ rotation:
     min-size: 2
     target-size: 10
   selection:
-    strategy: harmonic
+    strategy: dj
     harmonic:
       bpm-range: 10
       min-bpm-confidence: 0.0
@@ -87,6 +87,8 @@ rotation:
   gc:
     processed-retention: PT1H
     orphan-retention: PT1H
+  outbox:
+    publish-interval: 1000
   jobs:
     fill-queue-cron: "0 */5 * * * *"
     prepare-tracks-cron: "*/30 * * * * *"
@@ -99,7 +101,24 @@ rotation:
     update-track-stats-cron: "0 0 * * * *"
 
 notification:
-  stream: incoming-events
+  stream: cor.events.notification.incoming.v1
+
+dj:
+  strategy-request:
+    stream: cor.events.dj.incoming.v1
+    type: DJ_STRATEGY_REQUESTED
+  strategy-response:
+    stream: cor.events.rotation.v1
+    type: DJ_STRATEGY_GENERATED
+    consumer-group: cor-rotation
+    consumer-name: rotation-1
+    batch-size: 10
+    poll-timeout: 1s
+    poll-interval: 1000ms
+    retry-delay: 5s
+  strategy-started:
+    stream: cor.events.dj.incoming.v1
+    type: DJ_STRATEGY_STARTED
 
 scrobble:
   enabled: true

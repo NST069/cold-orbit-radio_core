@@ -9,6 +9,7 @@ public class TrackQueueMapper {
         return new TrackQueueItem(
                 trackQueueEntity.getId(),
                 trackQueueEntity.getTrackId(),
+                trackQueueEntity.getStrategyId(),
                 trackQueueEntity.getStatus(),
                 trackQueueEntity.getLocalPath(),
                 trackQueueEntity.getCreatedAt(),
@@ -20,6 +21,7 @@ public class TrackQueueMapper {
         return TrackQueueEntity.builder()
                 .id(trackQueueItem.id())
                 .trackId(trackQueueItem.trackId())
+                .strategyId(trackQueueItem.strategyId())
                 .status(trackQueueItem.status())
                 .localPath(trackQueueItem.localPath())
                 .createdAt(trackQueueItem.createdAt())

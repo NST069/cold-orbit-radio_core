@@ -139,4 +139,12 @@ public interface TrackQueueRepository extends JpaRepository<TrackQueueEntity, UU
 
     Optional<TrackQueueEntity> findFirstByStatusOrderByCreatedAtDesc(PlaybackStatus status);
 
+    @Query("""
+    select count(t)
+    from TrackQueueEntity t
+    where t.strategyId = :strategyId
+      and t.status <> com.coradio.rotation.domain.enums.PlaybackStatus.FAILED
+    """)
+    long countAssignedByStrategyId(UUID strategyId);
+
 }

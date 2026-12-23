@@ -1,4 +1,4 @@
-package com.coradio.rotation.infrastructure.out.dj;
+package com.coradio.rotation.application.strategy;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 

@@ -13,3 +13,7 @@ databaseChangeLog:
   # 2026-09-16 issue-58
   - includeAll:
       path: db/changelog/2026-09-16
+
+  # 2026-12-22 issue-66
+  - includeAll:
+      path: db/changelog/2026-12-22

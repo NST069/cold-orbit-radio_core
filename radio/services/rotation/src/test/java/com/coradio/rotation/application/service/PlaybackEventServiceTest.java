@@ -52,6 +52,7 @@ class PlaybackEventServiceTest {
 
         UUID trackId = UUID.randomUUID();
         UUID queueId = UUID.randomUUID();
+        UUID strategyId = UUID.randomUUID();
         Instant playedAt = Instant.now();
 
         LiquidsoapRequest request = new LiquidsoapRequest(
@@ -69,6 +70,7 @@ class PlaybackEventServiceTest {
         TrackQueueItem queueItem = new TrackQueueItem(
                 queueId,
                 trackId,
+                strategyId,
                 PlaybackStatus.QUEUED,
                 "/app/music/test.mp3",
                 Instant.now(),
@@ -113,6 +115,7 @@ class PlaybackEventServiceTest {
 
         TrackQueueItem queueItem = new TrackQueueItem(
                 queueId,
+                UUID.randomUUID(),
                 UUID.randomUUID(),
                 PlaybackStatus.PLAYING,
                 "/app/music/test.mp3",

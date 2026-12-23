@@ -19,11 +19,18 @@ public class TrackInfoMapper implements RowMapper<TrackInfo> {
 
         if (analysisTrackFileId != null) {
             audioFeatures = new TrackAudioFeatures(
-                    rs.getObject("bpm", Double.class),
-                    rs.getObject("bpm_confidence", Double.class),
+                    getNullableDouble(rs, "bpm"),
+                    getNullableDouble(rs, "bpm_confidence"),
                     rs.getString("key"),
                     rs.getString("scale"),
-                    rs.getObject("key_strength", Double.class)
+                    getNullableDouble(rs, "key_strength"),
+                    getNullableDouble(rs, "danceability"),
+                    getNullableDouble(rs, "integrated_loudness"),
+                    getNullableDouble(rs, "loudness_range"),
+                    getNullableDouble(rs, "dynamic_complexity"),
+                    getNullableDouble(rs, "brightness"),
+                    getNullableDouble(rs, "bass_ratio"),
+                    getNullableDouble(rs, "onset_rate")
             );
         }
 
@@ -36,6 +43,12 @@ public class TrackInfoMapper implements RowMapper<TrackInfo> {
                 rs.getString("storage_key"),
                 audioFeatures
         );
+    }
+
+    private Double getNullableDouble(ResultSet rs, String column)
+            throws SQLException {
+        double value = rs.getDouble(column);
+        return rs.wasNull() ? null : value;
     }
 
 }

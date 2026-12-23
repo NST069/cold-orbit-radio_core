@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-column-track_queue
+      author: NiKryukov
+      changes:
+        - addColumn:
+            tableName: track_queue
+            columns:
+              - column:
+                  name: strategy_id
+                  type: uuid

@@ -40,11 +40,13 @@ class TrackQueueMapperTest {
 
         UUID id = UUID.randomUUID();
         UUID trackId = UUID.randomUUID();
+        UUID strategyId = UUID.randomUUID();
         Instant createdAt = Instant.now();
 
         TrackQueueItem item = new TrackQueueItem(
                 id,
                 trackId,
+                strategyId,
                 PlaybackStatus.READY,
                 "/music/test.mp3",
                 createdAt,
