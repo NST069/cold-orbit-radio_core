@@ -16,7 +16,9 @@ import (
 	"cor-dj/internal/config"
 	"cor-dj/internal/infrastructure/llm"
 	"cor-dj/internal/infrastructure/postgres"
+	postgrespost "cor-dj/internal/infrastructure/postgres/post"
 	postgresstrategy "cor-dj/internal/infrastructure/postgres/strategy"
+	postgresstrategyhistory "cor-dj/internal/infrastructure/postgres/strategy_history"
 	redisclient "cor-dj/internal/infrastructure/redis"
 	redisstreams "cor-dj/internal/transport/redis_streams"
 )
@@ -95,8 +97,16 @@ func run(logger *slog.Logger) error {
 
 	router := redisstreams.NewRouter()
 
+	//LLM
+	llmClient, err := llm.NewClient(cfg.LLM)
+	if err != nil {
+		cancel()
+		return fmt.Errorf("create LLM client: %w", err)
+	}
+
 	//Strategy
-	strategyGenerator := llm.NewFakeStrategyGenerator()
+	//strategyGenerator := llm.NewFakeStrategyGenerator()
+	strategyGenerator := llm.NewStrategyGenerator(llmClient)
 
 	strategyPublisher := redisclient.NewStrategyPublisher(
 		redis,
@@ -110,6 +120,15 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		cancel()
 		return fmt.Errorf("create strategy repository: %w", err)
+	}
+
+	strategyHistoryRepository, err := postgresstrategyhistory.NewRepository(
+		pgPool,
+		cfg.Postgres.Schema,
+	)
+	if err != nil {
+		cancel()
+		return fmt.Errorf("create strategy history repository: %w", err)
 	}
 
 	strategyService := strategyapp.NewService(
@@ -158,60 +177,107 @@ func run(logger *slog.Logger) error {
 	//
 
 	//Post
-	postGenerator := llm.NewFakePostGenerator()
+	//postGenerator := llm.NewFakePostGenerator()
+	postGenerator := llm.NewPostGenerator(llmClient)
 
 	postPublisher := redisclient.NewPostPublisher(
 		redis,
 		redisstreams.StreamNotifications,
 	)
 
+	postRepository, err := postgrespost.NewRepository(
+		pgPool,
+		cfg.Postgres.Schema,
+	)
+	if err != nil {
+		cancel()
+		return fmt.Errorf("create post repository: %w", err)
+	}
+
 	postService := postapp.NewService(
 		postGenerator,
 		postPublisher,
+		postRepository,
 		logger,
 	)
 
 	if err := router.Register(
-		"MOOD_CHANGED",
-		func(ctx context.Context, event redisstreams.StreamEvent) error {
-			var request postapp.PostRequest
+		"DJ_STRATEGY_STARTED",
+		func(
+			ctx context.Context,
+			event redisstreams.StreamEvent,
+		) error {
+			var payload redisstreams.StrategyStartedEvent
 
-			if err := json.Unmarshal(
-				[]byte(event.Payload),
-				&request,
-			); err != nil {
-				return fmt.Errorf(
-					"%w: decode mood changed payload: %v",
-					redisstreams.ErrInvalidEvent,
-					err,
-				)
+			if err := json.Unmarshal([]byte(event.Payload), &payload); err != nil {
+				return fmt.Errorf("decode strategy started event: %w", err)
 			}
 
-			request.RequestID = event.EventID
+			if err := payload.Validate(event.EventID); err != nil {
+				return fmt.Errorf("validate strategy started event: %w", err)
+			}
+
+			strategy, err := strategyRepository.FindByStrategyID(ctx, payload.StrategyID)
+			if err != nil {
+				return fmt.Errorf("find started strategy: %w", err)
+			}
+			if strategy == nil {
+				return fmt.Errorf("strategy not found: %s", payload.StrategyID)
+			}
+
+			previous, err := strategyHistoryRepository.FindLatestExcept(ctx, event.EventID)
+			if err != nil {
+				return fmt.Errorf("find previous strategy: %w", err)
+			}
+
+			historyEntry := strategyapp.StrategyHistoryEntry{
+				EventID:   event.EventID,
+				Strategy:  *strategy,
+				StartedAt: payload.StartedAt,
+				TrackID:   payload.Track.TrackID,
+				Artist:    payload.Track.Artist,
+				Title:     payload.Track.Title,
+				Album:     payload.Track.Album,
+			}
+
+			_, err = strategyHistoryRepository.SaveStarted(ctx, historyEntry)
+			if err != nil {
+				return fmt.Errorf("save strategy history: %w", err)
+			}
+
+			request := postapp.PostRequest{
+				RequestID:    event.EventID,
+				StrategyID:   strategy.ID,
+				StrategyName: strategy.Name,
+				Description:  strategy.Description,
+				TrackArtist:  payload.Track.Artist,
+				TrackTitle:   payload.Track.Title,
+				TrackAlbum:   payload.Track.Album,
+			}
+
+			if previous != nil {
+				request.PreviousStrategyID = previous.Strategy.ID
+				request.PreviousStrategyName = previous.Strategy.Name
+				request.PreviousStrategyDescription = previous.Strategy.Description
+			}
 
 			logger.Info(
-				"mood changed event received",
+				"strategy started event received",
 				"event_id", event.EventID,
-				"strategy_id", request.StrategyID,
+				"strategy_id", strategy.ID,
+				"previous_strategy_id", request.PreviousStrategyID,
+				"track_id", payload.Track.TrackID,
 			)
 
-			if err := postService.HandleMoodChanged(ctx, request); err != nil {
-				if errors.Is(err, postapp.ErrInvalidRequest) {
-					return fmt.Errorf(
-						"%w: %v",
-						redisstreams.ErrInvalidEvent,
-						err,
-					)
-				}
-
-				return err
+			if err := postService.HandleStrategyStarted(ctx, request); err != nil {
+				return fmt.Errorf("handle strategy started event: %w", err)
 			}
 
 			return nil
 		},
 	); err != nil {
 		cancel()
-		return fmt.Errorf("register mood changed handler: %w", err)
+		return fmt.Errorf("register strategy started handler: %w", err)
 	}
 	//
 

@@ -22,11 +22,8 @@ func (g *FakePostGenerator) Generate(
 	return domain.Post{
 		ID:   uuid.NewString(),
 		Type: domain.TypeMoodChange,
-		Content: "В эфире становится темнее. " +
-			"Уходим в сторону холодного синтезаторного звучания, " +
-			"плотного баса и ровного движения. " +
-			"Сегодня ночь явно на нашей стороне.",
+		Content: "Настроение эфира меняется. " +
+			"Теперь звучит " + request.TrackArtist +
+			" — " + request.TrackTitle + ".",
 	}, nil
 }
-
-var _ app.PostGenerator = (*FakePostGenerator)(nil)

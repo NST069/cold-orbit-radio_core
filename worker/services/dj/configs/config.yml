@@ -20,7 +20,7 @@ postgres:
   max_connections: 4
 
 llm:
-  provider: openai-compatible
+  provider: openrouter
   base_url: "${LLM_BASE_URL}"
   api_key: "${LLM_API_KEY}"
   model: "${LLM_MODEL}"

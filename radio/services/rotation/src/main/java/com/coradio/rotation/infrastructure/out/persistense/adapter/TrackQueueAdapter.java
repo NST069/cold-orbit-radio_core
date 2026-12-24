@@ -148,9 +148,4 @@ public class TrackQueueAdapter implements TrackQueueRepositoryPort {
                 .map(TrackQueueMapper::toDomain);
     }
 
-    @Override
-    public long countQueuedByStrategyId(UUID strategyId) {
-        return trackQueueRepository.countAssignedByStrategyId(strategyId);
-    }
-
 }

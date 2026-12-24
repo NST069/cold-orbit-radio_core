@@ -110,4 +110,41 @@ func (r *Repository) SaveCompleted(
 	return nil
 }
 
+func (r *Repository) FindByStrategyID(
+	ctx context.Context,
+	strategyID string,
+) (*domain.Strategy, error) {
+	query := fmt.Sprintf(`
+		SELECT strategy
+		FROM %s
+		WHERE strategy->>'strategyId' = $1
+		  AND status = $2
+		LIMIT 1
+	`, r.table)
+
+	var strategyJSON []byte
+
+	err := r.pool.QueryRow(
+		ctx,
+		query,
+		strategyID,
+		domain.RequestStatusCompleted,
+	).Scan(&strategyJSON)
+
+	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, nil
+		}
+
+		return nil, fmt.Errorf("find strategy by ID: %w", err)
+	}
+
+	var strategy domain.Strategy
+	if err := json.Unmarshal(strategyJSON, &strategy); err != nil {
+		return nil, fmt.Errorf("decode stored strategy: %w", err)
+	}
+
+	return &strategy, nil
+}
+
 var _ app.StrategyRequestRepository = (*Repository)(nil)
