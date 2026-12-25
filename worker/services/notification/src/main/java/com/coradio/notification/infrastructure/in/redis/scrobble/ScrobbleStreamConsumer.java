@@ -7,11 +7,11 @@ import com.coradio.notification.domain.port.in.ProcessScrobbleEventUseCase;
 import com.coradio.notification.infrastructure.in.redis.RedisStreamConsumer;
 import com.coradio.notification.infrastructure.in.redis.RedisStreamHandler;
 import com.coradio.notification.infrastructure.in.redis.RedisStreamProperties;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 @Slf4j
@@ -26,7 +26,7 @@ public class ScrobbleStreamConsumer implements RedisStreamHandler {
 
     private final RedisStreamProperties properties;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper;
 
     private ScrobbleTrack deserialize(String payload) {
         try {

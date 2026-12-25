@@ -108,7 +108,7 @@ dj:
     stream: cor.events.dj.incoming.v1
     type: DJ_STRATEGY_REQUESTED
   strategy-response:
-    stream: cor.events.rotation.v1
+    stream: cor.events.rotation.incoming.v1
     type: DJ_STRATEGY_GENERATED
     consumer-group: cor-rotation
     consumer-name: rotation-1

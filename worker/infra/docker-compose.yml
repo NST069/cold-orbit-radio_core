@@ -29,18 +29,23 @@ services:
       - cornet
 
   notification:
-    image: cor-notification:1.0.2
+    image: cor-notification:1.1.0
     container_name: cor-notification
     restart: unless-stopped
     env_file: .env
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
+      NOSTR_PRIVATE_KEY_PATH: /run/secrets/nostr-private-key
+      NOSTR_RELAYS_PATH: /app/config/nostr/relays.json
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8082/health" ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
+    volumes:
+      - ./config/nostr/relays.json:/app/config/nostr/relays.json:ro
+      - ./secrets/nostr/private-key:/run/secrets/nostr-private-key:ro
     networks:
       - cornet
     

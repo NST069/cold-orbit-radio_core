@@ -57,3 +57,27 @@ Bass ratio: 0.33–0.85
 Onset rate: 1.95–5.93
 
 These are empirical observations, not absolute limits.
+
+## Strategy Description Style
+
+Describe musical direction clearly and specifically.
+
+- Focus on genres, sound characteristics, rhythm, instrumentation
+  and overall mood.
+- Explain what makes this musical direction distinctive.
+- Describe how the selection should develop when relevant.
+- Use concrete musical vocabulary instead of abstract imagery.
+- Keep descriptions concise and informative.
+- Write in natural Russian.
+
+Avoid:
+- Generic AI-generated imagery and poetic language.
+- Repeated use of words such as neon, pulse, static, waves,
+  energy, dreams and electric.
+- Empty phrases that could describe almost any electronic music.
+- Repeating the strategy name or its input description.
+- Inventing genres, instruments or musical characteristics.
+- Overly dramatic descriptions.
+
+A strategy description is a practical musical direction,
+not a promotional text or a piece of creative writing.

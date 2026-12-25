@@ -62,8 +62,8 @@ func (g *PostGenerator) Generate(
 				Content: string(input),
 			},
 		},
-		0.85,
-		500,
+		0.7,
+		800,
 	)
 	if err != nil {
 		return domain.Post{}, fmt.Errorf(
@@ -83,7 +83,9 @@ func (g *PostGenerator) Generate(
 	post := domain.Post{
 		ID:      uuid.NewString(),
 		Type:    domain.TypeMoodChange,
+		Kind:    1,
 		Content: strings.TrimSpace(generated.Content),
+		Tags:    buildTags(request),
 	}
 
 	if err := post.Validate(); err != nil {
@@ -94,6 +96,27 @@ func (g *PostGenerator) Generate(
 	}
 
 	return post, nil
+}
+
+func buildTags(request app.PostRequest) [][]string {
+	tags := make([][]string, 0, 1)
+
+	artist := strings.TrimSpace(request.TrackArtist)
+	title := strings.TrimSpace(request.TrackTitle)
+
+	var track string
+	switch {
+	case artist != "" && title != "":
+		track = artist + " - " + title
+	case artist != "":
+		track = artist
+	case title != "":
+		track = title
+	default:
+		return tags
+	}
+
+	return append(tags, []string{"track", track})
 }
 
 var _ app.PostGenerator = (*PostGenerator)(nil)

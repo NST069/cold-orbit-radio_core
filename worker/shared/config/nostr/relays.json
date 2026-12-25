@@ -1,0 +1,8 @@
+{
+  "relays": [
+    "wss://nos.lol",
+    "wss://relay.snort.social",
+    "wss://relay.primal.net",
+    "wss://relay.nostrcheck.me"
+  ]
+}

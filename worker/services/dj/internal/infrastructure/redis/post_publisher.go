@@ -49,7 +49,7 @@ func (p *PostPublisher) Publish(
 		"type":      "DJ_POST_GENERATED",
 		"payload":   string(encodedPayload),
 		"createdAt": time.Now().Unix(),
-		"expiresAt": int64(-1),
+		"expiresAt": time.Now().Unix() + 600,
 	}
 
 	if err := p.client.XAdd(ctx, &goredis.XAddArgs{

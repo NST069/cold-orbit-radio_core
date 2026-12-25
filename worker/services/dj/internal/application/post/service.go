@@ -2,6 +2,7 @@ package post
 
 import (
 	"context"
+	domain "cor-dj/internal/domain/post"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -57,10 +58,10 @@ func (s *Service) HandleStrategyStarted(
 		return fmt.Errorf("find existing post: %w", err)
 	}
 
-	if record == nil {
-		generated, err := s.generator.Generate(ctx, request)
-		s.logger.Info("post generation finished", "event_id", request.RequestID)
+	var generated domain.Post
 
+	if record == nil {
+		generated, err = s.generator.Generate(ctx, request)
 		if err != nil {
 			s.logger.Error("generate post error",
 				"requestId", request.RequestID,
@@ -68,17 +69,11 @@ func (s *Service) HandleStrategyStarted(
 			)
 			return fmt.Errorf("generate post: %w", err)
 		}
-		s.logger.Info("post generated", "post_id", generated.ID)
 
 		if err := generated.Validate(); err != nil {
-			s.logger.Error("validate generated post error",
-				"requestId", request.RequestID,
-				"error", err,
-			)
 			return fmt.Errorf("validate generated post: %w", err)
 		}
 
-		s.logger.Info("saving generated post", "event_id", request.RequestID)
 		record, err = s.repository.SaveGenerated(
 			ctx,
 			request.RequestID,
@@ -86,13 +81,27 @@ func (s *Service) HandleStrategyStarted(
 			generated,
 		)
 		if err != nil {
-			s.logger.Error("save generated post error",
-				"requestId", request.RequestID,
-				"error", err,
-			)
 			return fmt.Errorf("save generated post: %w", err)
 		}
+	} else {
+		if record.Status != PostStatusGenerated {
+			return fmt.Errorf(
+				"unexpected post status: %s",
+				record.Status,
+			)
+		}
+
+		generated = record.Post
+		generated.Kind = 1
+		generated.Tags = buildTags(request)
 	}
+
+	s.logger.Info("publishing generated post",
+		"event_id", request.RequestID,
+		"post_id", generated.ID,
+		"kind", generated.Kind,
+		"tags", generated.Tags,
+	)
 
 	if record.Status == PostStatusPublished {
 		s.logger.Info(
@@ -107,7 +116,7 @@ func (s *Service) HandleStrategyStarted(
 	if err := s.publisher.Publish(
 		ctx,
 		request.RequestID,
-		record.Post,
+		generated,
 	); err != nil {
 		s.logger.Error("publish generated post error",
 			"requestId", request.RequestID,
@@ -174,4 +183,25 @@ func validateRequest(request PostRequest) error {
 	}
 
 	return nil
+}
+
+func buildTags(request PostRequest) [][]string {
+	tags := make([][]string, 0, 1)
+
+	artist := strings.TrimSpace(request.TrackArtist)
+	title := strings.TrimSpace(request.TrackTitle)
+
+	var track string
+	switch {
+	case artist != "" && title != "":
+		track = artist + " - " + title
+	case artist != "":
+		track = artist
+	case title != "":
+		track = title
+	default:
+		return tags
+	}
+
+	return append(tags, []string{"track", track})
 }

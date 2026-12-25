@@ -1,4 +1,4 @@
-package com.coradio.notification.infrastructure.in.redis;
+package com.coradio.notification.infrastructure.out.redis;
 
 import com.coradio.notification.domain.model.StreamEvent;
 import lombok.RequiredArgsConstructor;

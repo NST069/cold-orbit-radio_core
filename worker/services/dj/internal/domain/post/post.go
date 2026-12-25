@@ -12,9 +12,11 @@ const (
 )
 
 type Post struct {
-	ID      string `json:"postId"`
-	Type    Type   `json:"type"`
-	Content string `json:"content"`
+	ID      string     `json:"postId"`
+	Type    Type       `json:"type"`
+	Kind    int        `json:"kind"`
+	Content string     `json:"content"`
+	Tags    [][]string `json:"tags"`
 }
 
 func (p Post) Validate() error {
