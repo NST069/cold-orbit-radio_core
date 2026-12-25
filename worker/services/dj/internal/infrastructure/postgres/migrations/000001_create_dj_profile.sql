@@ -1,0 +1,11 @@
+CREATE TABLE dj.personality (
+    id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    profile JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE dj.current_state (
+    id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    state JSONB NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

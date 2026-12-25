@@ -35,6 +35,9 @@ public class TrackQueueEntity {
     @Column(name = "track_id", nullable = false)
     private UUID trackId;
 
+    @Column(name = "strategy_id")
+    private UUID strategyId;
+
     @Column(name = "status", nullable = false)
     @Enumerated(EnumType.STRING)
     private PlaybackStatus status;
@@ -49,7 +52,7 @@ public class TrackQueueEntity {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
-    @Column(name = "played_at", nullable = false)
+    @Column(name = "played_at")
     private Instant playedAt;
 
 }

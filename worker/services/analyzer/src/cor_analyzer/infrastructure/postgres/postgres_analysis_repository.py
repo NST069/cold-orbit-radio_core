@@ -13,19 +13,20 @@ from cor_analyzer.domain.models.retry_task import RetryTask
 from cor_analyzer.domain.ports.analysis_repository import AnalysisRepository
 from cor_analyzer.infrastructure.postgres.postgres_connection import PostgresConnection
 
-_EVENT_TYPE = "TRACK_ANALYSIS_STATUS_CHANGED"
-_REQUEST_EVENT_TYPE = "TRACK_ANALYSIS_REQUESTED"
-
 
 class PostgresAnalysisRepository(AnalysisRepository):
     def __init__(
         self,
         connection: PostgresConnection,
+        request_event_type: str,
         request_destination: str,
+        status_event_type: str,
         status_destination: str,
     ) -> None:
         self._connection = connection
+        self._request_event_type = request_event_type
         self._request_destination = request_destination
+        self._status_event_type = status_event_type
         self._status_destination = status_destination
 
     def create_analysis(
@@ -65,6 +66,13 @@ class PostgresAnalysisRepository(AnalysisRepository):
                 key = NULL,
                 scale = NULL,
                 key_strength = NULL,
+                danceability = NULL,
+                integrated_loudness = NULL,
+                loudness_range = NULL,
+                dynamic_complexity = NULL,
+                brightness = NULL,
+                bass_ratio = NULL,
+                onset_rate = NULL,
                 status = EXCLUDED.status,
                 attempt_count = 0,
                 error_code = NULL,
@@ -155,6 +163,13 @@ class PostgresAnalysisRepository(AnalysisRepository):
                 key = %(key)s,
                 scale = %(scale)s,
                 key_strength = %(key_strength)s,
+                danceability = %(danceability)s,
+                integrated_loudness = %(integrated_loudness)s,
+                loudness_range = %(loudness_range)s,
+                dynamic_complexity = %(dynamic_complexity)s,
+                brightness = %(brightness)s,
+                bass_ratio = %(bass_ratio)s,
+                onset_rate = %(onset_rate)s,
                 status = %(completed)s,
                 processing_started_at = NULL,
                 audio_hash = %(audio_hash)s,
@@ -384,7 +399,7 @@ class PostgresAnalysisRepository(AnalysisRepository):
             query,
             {
                 "id": uuid4(),
-                "event_type": _REQUEST_EVENT_TYPE,
+                "event_type": self._request_event_type,
                 "destination": self._request_destination,
                 "aggregate_id": track_file_id,
                 "payload": Jsonb({
@@ -421,7 +436,7 @@ class PostgresAnalysisRepository(AnalysisRepository):
             query,
             {
                 "id": uuid4(),
-                "event_type": _EVENT_TYPE,
+                "event_type": self._status_event_type,
                 "destination": self._status_destination,
                 "aggregate_id": event.track_file_id,
                 "payload": Jsonb(self._serialize_status_event(event)),
@@ -440,18 +455,25 @@ class PostgresAnalysisRepository(AnalysisRepository):
                     tf.id AS track_file_id,
                     tf.storage_key
                 FROM track_files tf
+                LEFT JOIN track_analysis ta
+                    ON ta.track_file_id = tf.id
                 WHERE tf.status = %(ready)s
                 AND tf.storage_key IS NOT NULL
-                AND NOT EXISTS (
-                    SELECT 1
-                    FROM track_analysis ta
-                    WHERE ta.track_file_id = tf.id
+                AND (
+                    ta.track_file_id IS NULL
+                    OR (
+                        (
+                            ta.analysis_profile IS DISTINCT FROM %(analysis_profile)s
+                            OR ta.analyzer_version IS DISTINCT FROM %(analyzer_version)s
+                        )
+                        AND ta.status <> 'PROCESSING'
+                    )
                 )
                 ORDER BY tf.id
                 LIMIT %(batch_size)s
                 FOR UPDATE OF tf SKIP LOCKED
             ),
-            inserted AS (
+            scheduled AS (
                 INSERT INTO track_analysis (
                     track_file_id,
                     audio_hash,
@@ -466,8 +488,67 @@ class PostgresAnalysisRepository(AnalysisRepository):
                     %(analyzer_version)s,
                     %(pending)s
                 FROM candidates
-                ON CONFLICT (track_file_id) DO NOTHING
+                ON CONFLICT (track_file_id) DO UPDATE SET
+                    audio_hash = NULL,
+                    analysis_profile = EXCLUDED.analysis_profile,
+                    analyzer_version = EXCLUDED.analyzer_version,
+
+                    duration_seconds = NULL,
+                    sample_rate = NULL,
+                    channels = NULL,
+                    bit_rate = NULL,
+                    codec = NULL,
+
+                    bpm = NULL,
+                    bpm_confidence = NULL,
+                    key = NULL,
+                    scale = NULL,
+                    key_strength = NULL,
+
+                    danceability = NULL,
+                    integrated_loudness = NULL,
+                    loudness_range = NULL,
+                    dynamic_complexity = NULL,
+                    brightness = NULL,
+                    bass_ratio = NULL,
+                    onset_rate = NULL,
+
+                    status = 'PENDING',
+                    attempt_count = 0,
+                    error_code = NULL,
+                    error_message = NULL,
+                    next_retry_at = NULL,
+                    retry_claimed_until = NULL,
+                    processing_started_at = NULL,
+                    analyzed_at = NULL,
+                    updated_at = NOW()
+                WHERE
+                    track_analysis.analysis_profile IS DISTINCT FROM EXCLUDED.analysis_profile
+                    OR track_analysis.analyzer_version IS DISTINCT FROM EXCLUDED.analyzer_version
                 RETURNING track_file_id
+            ),
+            status_outbox_inserted AS (
+                INSERT INTO analysis_outbox (
+                    id,
+                    event_type,
+                    destination,
+                    aggregate_id,
+                    payload
+                )
+                SELECT
+                    gen_random_uuid(),
+                    %(status_event_type)s,
+                    %(status_destination)s,
+                    scheduled.track_file_id,
+                    jsonb_build_object(
+                        'trackFileId', scheduled.track_file_id::text,
+                        'status', 'PENDING',
+                        'audioHash', NULL,
+                        'errorCode', NULL,
+                        'errorMessage', NULL
+                    )
+                FROM scheduled
+                RETURNING id
             ),
             outbox_inserted AS (
                 INSERT INTO analysis_outbox (
@@ -481,15 +562,15 @@ class PostgresAnalysisRepository(AnalysisRepository):
                     gen_random_uuid(),
                     %(event_type)s,
                     %(destination)s,
-                    inserted.track_file_id,
+                    scheduled.track_file_id,
                     jsonb_build_object(
-                        'trackFileId', inserted.track_file_id::text,
+                        'trackFileId', scheduled.track_file_id::text,
                         'storageKey', candidates.storage_key,
                         'audioHash', NULL
                     )
-                FROM inserted
+                FROM scheduled
                 JOIN candidates
-                    ON candidates.track_file_id = inserted.track_file_id
+                    ON candidates.track_file_id = scheduled.track_file_id
                 RETURNING id
             )
             SELECT COUNT(*) AS scheduled_count
@@ -502,8 +583,10 @@ class PostgresAnalysisRepository(AnalysisRepository):
             "analysis_profile": analysis_profile,
             "analyzer_version": analyzer_version,
             "pending": "PENDING",
-            "event_type": _REQUEST_EVENT_TYPE,
+            "event_type": self._request_event_type,
             "destination": self._request_destination,
+            "status_event_type": self._status_event_type,
+            "status_destination": self._status_destination
         }
 
         with self._connection.pool.connection() as conn:

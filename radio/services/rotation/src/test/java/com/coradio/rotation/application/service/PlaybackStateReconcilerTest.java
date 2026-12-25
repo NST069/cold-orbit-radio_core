@@ -35,9 +35,9 @@ class PlaybackStateReconcilerTest {
         UUID c = UUID.randomUUID();
 
         List<TrackQueueItem> tracks = List.of(
-                new TrackQueueItem(a, UUID.randomUUID(), PlaybackStatus.PLAYING, "/music/a.mp3", Instant.now(), null),
-                new TrackQueueItem(b, UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/b.mp3", Instant.now(), null),
-                new TrackQueueItem(c, UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/c.mp3", Instant.now(), null)
+                new TrackQueueItem(a, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.PLAYING, "/music/a.mp3", Instant.now(), null),
+                new TrackQueueItem(b, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/b.mp3", Instant.now(), null),
+                new TrackQueueItem(c, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/c.mp3", Instant.now(), null)
         );
 
         when(repository.findAllQueuedOrPlayingOrderByCreatedAt())
@@ -59,10 +59,10 @@ class PlaybackStateReconcilerTest {
         UUID d = UUID.randomUUID();
 
         List<TrackQueueItem> tracks = List.of(
-                new TrackQueueItem(a, UUID.randomUUID(), PlaybackStatus.PLAYING, "/music/a.mp3", Instant.now(), null),
-                new TrackQueueItem(b, UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/b.mp3", Instant.now(), null),
-                new TrackQueueItem(c, UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/c.mp3", Instant.now(), null),
-                new TrackQueueItem(d, UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/D.mp3", Instant.now(), null)
+                new TrackQueueItem(a, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.PLAYING, "/music/a.mp3", Instant.now(), null),
+                new TrackQueueItem(b, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/b.mp3", Instant.now(), null),
+                new TrackQueueItem(c, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/c.mp3", Instant.now(), null),
+                new TrackQueueItem(d, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/D.mp3", Instant.now(), null)
         );
 
         when(repository.findAllQueuedOrPlayingOrderByCreatedAt()).thenReturn(tracks);
@@ -82,8 +82,8 @@ class PlaybackStateReconcilerTest {
         UUID b = UUID.randomUUID();
 
         List<TrackQueueItem> tracks = List.of(
-                new TrackQueueItem(a, UUID.randomUUID(), PlaybackStatus.PLAYING, "/music/a.mp3", Instant.now(), null),
-                new TrackQueueItem(b, UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/b.mp3", Instant.now(), null)
+                new TrackQueueItem(a, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.PLAYING, "/music/a.mp3", Instant.now(), null),
+                new TrackQueueItem(b, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/b.mp3", Instant.now(), null)
         );
 
         when(repository.findAllQueuedOrPlayingOrderByCreatedAt()).thenReturn(tracks);
@@ -102,8 +102,8 @@ class PlaybackStateReconcilerTest {
         UUID b = UUID.randomUUID();
 
         List<TrackQueueItem> tracks = List.of(
-                new TrackQueueItem(a, UUID.randomUUID(), PlaybackStatus.PLAYING, "/music/a.mp3", Instant.now(), null),
-                new TrackQueueItem(b, UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/b.mp3", Instant.now(), null)
+                new TrackQueueItem(a, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.PLAYING, "/music/a.mp3", Instant.now(), null),
+                new TrackQueueItem(b, UUID.randomUUID(), UUID.randomUUID(), PlaybackStatus.QUEUED, "/music/b.mp3", Instant.now(), null)
         );
 
         when(repository.findAllQueuedOrPlayingOrderByCreatedAt()).thenReturn(tracks);

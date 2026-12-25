@@ -36,15 +36,17 @@ spring:
 notification:
   redis:
     streams:
-      incoming: incoming-events
-      scrobble: scrobble-events
-      errors: error-events
+      incoming: cor.events.notification.incoming.v1
+      scrobble: cor.events.notification.scrobble.v1
+      errors: cor.events.notification.errors.v1
+      nostr: cor.events.notification.nostr.v1
     consumer-group: notification-service
     consumer-name: notification-1
+    batch-size: 100
+    poll-timeout: 1s
+    poll-interval: 1000ms
   mail:
     sendTo: ${MAIL_TO:dummy}
-  jobs:
-    stream-pending-cleanup-cron: "0 0 * * * *"
 
 scrobbler:
   lastfm:
@@ -61,7 +63,13 @@ scrobbler:
     supports-now-playing: true
     enabled: true
 
+nostr:
+  private-key-path: ${NOSTR_PRIVATE_KEY_PATH:/run/secrets/nostr-private-key}
+  relays-path: ${NOSTR_RELAYS_PATH:/app/config/nostr/relays.json}
+
 
 logging:
   level:
     com.coradio.notification: DEBUG
+    nostr.client.relay.RelayPool: WARN
+    nostr.client.springwebsocket.NostrRelayClient: WARN

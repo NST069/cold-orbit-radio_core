@@ -1,5 +1,6 @@
 package com.coradio.rotation.application.service;
 
+import com.coradio.rotation.domain.port.in.dj.DjStrategyStartedUseCase;
 import com.coradio.rotation.domain.model.TrackInfo;
 import com.coradio.rotation.application.dto.request.LiquidsoapRequest;
 import com.coradio.rotation.application.exception.QueueItemNotFoundException;
@@ -10,13 +11,17 @@ import com.coradio.rotation.domain.context.TrackStatsStateContext;
 import com.coradio.rotation.domain.enums.LiquidsoapEvent;
 import com.coradio.rotation.domain.enums.NotificationEvent;
 import com.coradio.rotation.domain.model.TrackQueueItem;
+import com.coradio.rotation.domain.model.strategy.in.DjStrategyStartedEvent;
+import com.coradio.rotation.domain.model.strategy.in.TrackInfoSnapshot;
 import com.coradio.rotation.domain.port.in.PlaybackEventUseCase;
+import com.coradio.rotation.domain.port.out.persistence.DjStrategyRepositoryPort;
 import com.coradio.rotation.domain.port.out.persistence.TrackCatalogPort;
 import com.coradio.rotation.domain.port.out.persistence.TrackQueueRepositoryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.time.Instant;
+import java.util.UUID;
 
 @Service
 @Slf4j
@@ -34,6 +39,10 @@ public class PlaybackEventService implements PlaybackEventUseCase {
     private final RecentTracksStateContext recentTracksStateContext;
 
     private final TrackStatsStateContext trackStatsStateContext;
+
+    private final DjStrategyRepositoryPort djStrategyRepository;
+
+    private final DjStrategyStartedUseCase djStrategyStartedService;
 
     @Override
     public void handleLiquidsoapEvent(LiquidsoapRequest request) {
@@ -75,6 +84,23 @@ public class PlaybackEventService implements PlaybackEventUseCase {
 
         recentTracksStateContext.add(trackInfo.id(), trackInfo.artist(), trackInfo.title(), Instant.now());
         trackStatsStateContext.incrementPlayCount(trackInfo.id());
+
+        if (queueItem.strategyId() != null) {
+            boolean isStarted = djStrategyRepository.markStarted(queueItem.strategyId(), playedAt);
+            if(isStarted){
+                djStrategyStartedService.publish(new DjStrategyStartedEvent(
+                        UUID.randomUUID(),
+                        queueItem.strategyId(),
+                        playedAt,
+                        new TrackInfoSnapshot(
+                                trackInfo.id(),
+                                trackInfo.artist(),
+                                trackInfo.title(),
+                                trackInfo.album()
+                        )
+                ));
+            }
+        }
 
         scrobbleService.publish(NotificationEvent.NOW_PLAYING,
                 trackInfo.id(),

@@ -6,7 +6,7 @@ import com.coradio.notification.domain.model.StreamEvent;
 import com.coradio.notification.domain.validator.EventStreamResolver;
 import com.coradio.notification.domain.validator.IncomingEventValidator;
 import com.coradio.notification.domain.validator.IncomingEventValidatorRegistry;
-import com.coradio.notification.infrastructure.in.redis.RedisEventPublisher;
+import com.coradio.notification.infrastructure.out.redis.RedisEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -53,7 +53,7 @@ class ProcessIncomingEventServiceTest {
         when(eventMapperRegistry.map(event))
                 .thenReturn(List.of(mappedEvent));
         when(streamResolver.resolve(EventType.SEND_EMAIL))
-                .thenReturn(targetStream);
+                .thenReturn(List.of(targetStream));
 
         // when
         boolean result = service.route(event);
@@ -81,9 +81,9 @@ class ProcessIncomingEventServiceTest {
         when(eventMapperRegistry.map(event))
                 .thenReturn(List.of(firstMappedEvent, secondMappedEvent));
         when(streamResolver.resolve(EventType.SEND_EMAIL))
-                .thenReturn("email-events");
+                .thenReturn(List.of("email-events"));
         when(streamResolver.resolve(EventType.NOW_PLAYING))
-                .thenReturn("now-playing-events");
+                .thenReturn(List.of("now-playing-events"));
 
         // when
         boolean result = service.route(event);
@@ -207,7 +207,7 @@ class ProcessIncomingEventServiceTest {
         when(eventMapperRegistry.map(event))
                 .thenReturn(List.of(mappedEvent));
         when(streamResolver.resolve(EventType.SEND_EMAIL))
-                .thenReturn(targetStream);
+                .thenReturn(List.of(targetStream));
 
         doThrow(new RuntimeException("Redis unavailable"))
                 .when(publisher).publishToStream(targetStream, mappedEvent);

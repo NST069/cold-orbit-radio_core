@@ -6,65 +6,167 @@ import org.springframework.data.redis.connection.stream.Consumer;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.ReadOffset;
 import org.springframework.data.redis.connection.stream.StreamOffset;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.stream.StreamMessageListenerContainer;
+import org.springframework.data.redis.connection.stream.StreamReadOptions;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 @Component
-@Slf4j
 @RequiredArgsConstructor
+@Slf4j
 public class RedisStreamListener {
 
-    private final StreamMessageListenerContainer<String, MapRecord<String, String, String>> container;
+    private static final String INITIAL_PENDING_OFFSET = "0-0";
 
-    private final RedisTemplate<String, String> redisTemplate;
+    private final StringRedisTemplate redisTemplate;
+    private final RedisStreamProperties properties;
+    private final StreamMessageAcknowledger acknowledger;
 
-    public void listen(
-            String stream,
-            String consumerGroup,
-            String consumerName,
-            RedisStreamHandler handler
-    ) {
-        var offset = StreamOffset.create(
+    private final Map<String, String> pendingOffsets = new ConcurrentHashMap<>();
+    private final Set<String> pendingRecoveryCompleted = ConcurrentHashMap.newKeySet();
+
+    private List<RedisStreamHandler> handlers = List.of();
+
+    public void initialize(List<RedisStreamHandler> handlers) {
+        this.handlers = List.copyOf(handlers);
+
+        for (RedisStreamHandler handler : handlers) {
+            String stream = handler.getStream();
+            pendingOffsets.put(stream, INITIAL_PENDING_OFFSET);
+        }
+    }
+
+    @Scheduled(fixedDelayString = "${notification.redis.poll-interval:1000ms}")
+    public void consume() {
+        for (RedisStreamHandler handler : handlers) {
+            String stream = handler.getStream();
+
+            if (!pendingRecoveryCompleted.contains(stream)) {
+                consumePending(handler);
+            } else {
+                consumeNewMessages(handler);
+            }
+        }
+    }
+
+    private void consumePending(RedisStreamHandler handler) {
+        String stream = handler.getStream();
+
+        List<MapRecord<String, Object, Object>> records = read(
                 stream,
-                ReadOffset.lastConsumed()
+                ReadOffset.from(pendingOffsets.get(stream)),
+                false
         );
 
-        var request = StreamMessageListenerContainer.StreamReadRequest
-                .builder(offset)
-                .consumer(Consumer.from(consumerGroup, consumerName))
-                .errorHandler(error ->
-                        log.error("Redis stream polling failed: stream={}", stream, error)
-                )
-                .cancelOnError(error -> false)
-                .build();
+        if (records == null || records.isEmpty()) {
+            pendingRecoveryCompleted.add(stream);
 
-        container.register(
-                request,
-                message -> {
-                    log.debug("Message Received: id={}, value={}", message.getId(), message.getValue());
+            log.info("Redis pending recovery completed: stream={}", stream);
+            return;
+        }
 
-                    try {
-                        boolean isSuccess = handler.handle(message);
+        for (MapRecord<String, Object, Object> record : records) {
+            pendingOffsets.put(stream, record.getId().getValue());
+            process(stream, record, handler);
+        }
+    }
 
-                        redisTemplate.opsForStream().acknowledge(
-                                stream,
-                                consumerGroup,
-                                message.getId()
-                        );
-                        redisTemplate.opsForStream().delete(
-                                stream,
-                                message.getId()
-                        );
-                        log.debug("Message Processed: id={}, successful:{}", message.getId(), isSuccess);
-                    } catch (Exception e) {
-                        log.error("Handler Failed: id={}", message.getId(), e);
-                    }
-                }
+    private void consumeNewMessages(RedisStreamHandler handler) {
+        String stream = handler.getStream();
+
+        List<MapRecord<String, Object, Object>> records = read(
+                stream,
+                ReadOffset.lastConsumed(),
+                true
+        );
+
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+
+        for (MapRecord<String, Object, Object> record : records) {
+            process(stream, record, handler);
+        }
+    }
+
+    private List<MapRecord<String, Object, Object>> read(
+            String stream,
+            ReadOffset offset,
+            boolean block
+    ) {
+        StreamReadOptions options = StreamReadOptions.empty()
+                .count(properties.batchSize());
+
+        if (block) {
+            options = options.block(properties.pollTimeout());
+        }
+
+        return redisTemplate.opsForStream().read(
+                Consumer.from(
+                        properties.consumerGroup(),
+                        properties.consumerName()
+                ),
+                options,
+                StreamOffset.create(stream, offset)
         );
     }
 
-    public void start() {
-        container.start();
+    private void process(
+            String stream,
+            MapRecord<String, Object, Object> record,
+            RedisStreamHandler handler
+    ) {
+        try {
+            boolean success = handler.handle(convertRecord(record, stream));
+
+            if (!success) {
+                log.warn(
+                        "Redis message processing failed, keeping pending: stream={}, id={}",
+                        stream,
+                        record.getId()
+                );
+                return;
+            }
+
+            acknowledger.acknowledgeAndDelete(
+                    stream,
+                    properties.consumerGroup(),
+                    record.getId()
+            );
+
+            log.debug(
+                    "Redis message processed: stream={}, id={}",
+                    stream,
+                    record.getId()
+            );
+
+        } catch (Exception e) {
+            log.error(
+                    "Redis message processing failed, keeping pending: stream={}, id={}",
+                    stream,
+                    record.getId(),
+                    e
+            );
+        }
+    }
+
+    private MapRecord<String, String, String> convertRecord(
+            MapRecord<String, Object, Object> record,
+            String stream
+    ) {
+        Map<String, String> values = record.getValue().entrySet().stream()
+                .collect(Collectors.toMap(
+                        entry -> entry.getKey().toString(),
+                        entry -> Objects.toString(entry.getValue(), null)
+                ));
+
+        return MapRecord.create(stream, values)
+                .withId(record.getId());
     }
 }
