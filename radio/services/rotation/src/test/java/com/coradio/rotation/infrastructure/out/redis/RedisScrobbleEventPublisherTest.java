@@ -1,7 +1,7 @@
 package com.coradio.rotation.infrastructure.out.redis;
 
 import com.coradio.rotation.domain.enums.NotificationEvent;
-import com.coradio.rotation.domain.model.ScrobbleTrack;
+import com.coradio.rotation.domain.model.event.ScrobbleTrack;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;

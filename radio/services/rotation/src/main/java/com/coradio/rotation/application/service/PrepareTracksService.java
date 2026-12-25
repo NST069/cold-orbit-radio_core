@@ -5,7 +5,7 @@ import com.coradio.rotation.application.exception.FileDownloadingException;
 import com.coradio.rotation.application.exception.PlaybackPreparationException;
 import com.coradio.rotation.application.exception.TrackNotFoundException;
 import com.coradio.rotation.domain.enums.PlaybackStatus;
-import com.coradio.rotation.domain.model.ErrorEvent;
+import com.coradio.rotation.domain.model.event.ErrorEvent;
 import com.coradio.rotation.domain.model.TrackQueueItem;
 import com.coradio.rotation.domain.port.in.PrepareTracksUseCase;
 import com.coradio.rotation.domain.port.out.persistence.TrackCatalogPort;

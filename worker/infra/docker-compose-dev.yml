@@ -5,10 +5,7 @@ services:
       dockerfile: Dockerfile
     container_name: cor-tgate
     restart: unless-stopped
-    environment:
-      TELEGRAM_API_ID: ${TELEGRAM_API_ID}
-      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
-      TELEGRAM_PHONE: ${TELEGRAM_PHONE}
+    env_file: .env
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/on"]
       interval: 30s
@@ -31,21 +28,6 @@ services:
     env_file: .env
     environment:
       TGATE_BASE_URL: http://tgate:3000
-      POSTGRES_HOST: ${POSTGRES_HOST}
-      POSTGRES_PORT: ${POSTGRES_PORT}
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT}
-      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
-      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
-      STORAGE_BUCKET: ${STORAGE_BUCKET}
-      TELEGRAM_CHANNEL_NAME: ${TELEGRAM_CHANNEL_NAME}
-      TELEGRAM_CHANNEL_ID: ${TELEGRAM_CHANNEL_ID}
-      REDIS_HOST: ${REDIS_HOST}
-      REDIS_PORT: ${REDIS_PORT}
-      REDIS_USERNAME: ${REDIS_USERNAME}
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8080/health" ]
       interval: 30s
@@ -65,10 +47,8 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      REDIS_HOST: ${REDIS_HOST}
-      REDIS_PORT: ${REDIS_PORT}
-      REDIS_USERNAME: ${REDIS_USERNAME}
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      NOSTR_PRIVATE_KEY_PATH: /run/secrets/nostr-private-key
+      NOSTR_RELAYS_PATH: /app/config/nostr/relays.json
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8082/health" ]
       interval: 30s
@@ -77,6 +57,9 @@ services:
       start_period: 40s
     ports:
       - "8082:8082"
+    volumes:
+      - ../shared/config/nostr/relays.json:/app/config/nostr/relays.json:ro
+      - ../shared/config/nostr/nostr-private-key:/run/secrets/nostr-private-key:ro
     networks:
       - cornet
 
@@ -85,6 +68,16 @@ services:
       context: ../services/analyzer
       dockerfile: Dockerfile
     container_name: cor-analyzer
+    restart: unless-stopped
+    env_file: .env
+    networks:
+      - cornet
+  
+  dj:
+    build:
+      context: ../services/dj
+      dockerfile: Dockerfile
+    container_name: cor-dj
     restart: unless-stopped
     env_file: .env
     networks:

@@ -7,6 +7,7 @@ import java.util.UUID;
 public record TrackQueueItem(
         UUID id,
         UUID trackId,
+        UUID strategyId,
         PlaybackStatus status,
         String localPath,
         Instant createdAt,

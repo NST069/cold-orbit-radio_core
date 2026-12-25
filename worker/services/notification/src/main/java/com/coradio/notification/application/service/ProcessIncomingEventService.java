@@ -5,7 +5,7 @@ import com.coradio.notification.domain.model.StreamEvent;
 import com.coradio.notification.domain.port.in.ProcessIncomingEventUseCase;
 import com.coradio.notification.domain.validator.EventStreamResolver;
 import com.coradio.notification.domain.validator.IncomingEventValidatorRegistry;
-import com.coradio.notification.infrastructure.in.redis.RedisEventPublisher;
+import com.coradio.notification.infrastructure.out.redis.RedisEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,9 +32,11 @@ public class ProcessIncomingEventService implements ProcessIncomingEventUseCase 
             List<StreamEvent> mappedEvents = eventMapperRegistry.map(event);
 
             for (StreamEvent mappedEvent : mappedEvents) {
-                String targetStream = streamResolver.resolve(mappedEvent.eventType());
-                publisher.publishToStream(targetStream, mappedEvent);
-                log.debug("Routing event to {}, parentId={}, eventId={}, eventType={}", targetStream, event.eventId(), mappedEvent.eventId(), mappedEvent.eventType());
+                List<String> targetStreams = streamResolver.resolve(mappedEvent.eventType());
+                for(String targetStream: targetStreams) {
+                    publisher.publishToStream(targetStream, mappedEvent);
+                    log.debug("Routing event to {}, parentId={}, eventId={}, eventType={}", targetStream, event.eventId(), mappedEvent.eventId(), mappedEvent.eventType());
+                }
             }
 
             return true;

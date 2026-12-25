@@ -86,3 +86,6 @@ services/liquidsoap-generator/liquidsoap
 #wireguard configs 
 data/infra/wireguard/*.conf
 !data/infra/wireguard/*.conf.example
+
+#private data
+nostr-private-key

@@ -3,10 +3,7 @@ services:
     image: cor-tgate:1.0.0
     container_name: cor-tgate
     restart: unless-stopped
-    environment:
-      TELEGRAM_API_ID: ${TELEGRAM_API_ID}
-      TELEGRAM_API_HASH: ${TELEGRAM_API_HASH}
-      TELEGRAM_PHONE: ${TELEGRAM_PHONE}
+    env_file: .env
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/on"]
       interval: 30s
@@ -28,47 +25,41 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
       TGATE_BASE_URL: http://tgate:3000
-      POSTGRES_HOST: ${POSTGRES_HOST}
-      POSTGRES_PORT: ${POSTGRES_PORT}
-      POSTGRES_DB: ${POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      STORAGE_ENDPOINT: ${STORAGE_ENDPOINT}
-      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
-      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
-      STORAGE_BUCKET: ${STORAGE_BUCKET}
-      TELEGRAM_CHANNEL_NAME: ${TELEGRAM_CHANNEL_NAME}
-      TELEGRAM_CHANNEL_ID: ${TELEGRAM_CHANNEL_ID}
-      REDIS_HOST: ${REDIS_HOST}
-      REDIS_PORT: ${REDIS_PORT}
-      REDIS_USERNAME: ${REDIS_USERNAME}
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
     networks:
       - cornet
 
   notification:
-    image: cor-notification:1.0.2
+    image: cor-notification:1.1.0
     container_name: cor-notification
     restart: unless-stopped
     env_file: .env
     environment:
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx192m"
-      REDIS_HOST: ${REDIS_HOST}
-      REDIS_PORT: ${REDIS_PORT}
-      REDIS_USERNAME: ${REDIS_USERNAME}
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      NOSTR_PRIVATE_KEY_PATH: /run/secrets/nostr-private-key
+      NOSTR_RELAYS_PATH: /app/config/nostr/relays.json
     healthcheck:
       test: [ "CMD", "curl", "-f", "http://localhost:8082/health" ]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
+    volumes:
+      - ./config/nostr/relays.json:/app/config/nostr/relays.json:ro
+      - ./secrets/nostr/private-key:/run/secrets/nostr-private-key:ro
     networks:
       - cornet
     
   analyzer:
     image: cor-analyzer:1.1.0
     container_name: cor-analyzer
+    restart: unless-stopped
+    env_file: .env
+    networks:
+      - cornet
+  
+  dj:
+    image: cor-dj:1.0.0
+    container_name: cor-dj
     restart: unless-stopped
     env_file: .env
     networks:

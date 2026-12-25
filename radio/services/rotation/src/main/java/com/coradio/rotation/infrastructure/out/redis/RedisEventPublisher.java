@@ -26,8 +26,8 @@ public class RedisEventPublisher {
                 Map.of("type", eventType.name(),
                         "eventId", eventId.toString(),
                         "payload", payload,
-                        "createdAt", "" + createdAt.getEpochSecond(),
-                        "expiresAt", "" + (expiresAt != null ? expiresAt.getEpochSecond() : -1)
+                        "createdAt", String.valueOf(createdAt.getEpochSecond()),
+                        "expiresAt", String.valueOf(expiresAt != null ? expiresAt.getEpochSecond() : -1)
                 )
         );
     }

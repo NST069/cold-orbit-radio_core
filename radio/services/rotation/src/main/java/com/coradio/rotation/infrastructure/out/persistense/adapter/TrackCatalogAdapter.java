@@ -38,7 +38,14 @@ public class TrackCatalogAdapter implements TrackCatalogPort {
                     ta.bpm_confidence,
                     ta.key,
                     ta.scale,
-                    ta.key_strength
+                    ta.key_strength,
+                    ta.danceability,
+                    ta.integrated_loudness,
+                    ta.loudness_range,
+                    ta.dynamic_complexity,
+                    ta.brightness,
+                    ta.bass_ratio,
+                    ta.onset_rate
                 FROM tracks t
                 JOIN track_files tf ON tf.track_id = t.id
                 LEFT JOIN track_analysis ta
@@ -70,7 +77,14 @@ public class TrackCatalogAdapter implements TrackCatalogPort {
                     ta.bpm_confidence,
                     ta.key,
                     ta.scale,
-                    ta.key_strength
+                    ta.key_strength,
+                    ta.danceability,
+                    ta.integrated_loudness,
+                    ta.loudness_range,
+                    ta.dynamic_complexity,
+                    ta.brightness,
+                    ta.bass_ratio,
+                    ta.onset_rate
                 FROM tracks t
                 JOIN track_files tf ON tf.track_id = t.id
                 LEFT JOIN track_analysis ta

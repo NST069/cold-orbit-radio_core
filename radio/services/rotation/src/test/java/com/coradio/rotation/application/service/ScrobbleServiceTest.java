@@ -1,7 +1,7 @@
 package com.coradio.rotation.application.service;
 
 import com.coradio.rotation.domain.enums.NotificationEvent;
-import com.coradio.rotation.domain.model.ScrobbleTrack;
+import com.coradio.rotation.domain.model.event.ScrobbleTrack;
 import com.coradio.rotation.domain.port.out.scrobbler.ScrobbleEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

@@ -2,7 +2,7 @@ package com.coradio.rotation.application.service;
 
 import com.coradio.rotation.application.exception.PlaybackPreparationException;
 import com.coradio.rotation.domain.enums.PlaybackStatus;
-import com.coradio.rotation.domain.model.ErrorEvent;
+import com.coradio.rotation.domain.model.event.ErrorEvent;
 import com.coradio.rotation.domain.port.in.MonitorPlaybackUseCase;
 import com.coradio.rotation.domain.port.in.PlaybackResyncUseCase;
 import com.coradio.rotation.domain.port.out.liquidsoap.PlaybackEnginePort;

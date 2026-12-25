@@ -1,23 +1,29 @@
 package com.coradio.rotation.application.service;
 
+import com.coradio.rotation.application.service.outbox.OutboxService;
 import com.coradio.rotation.domain.enums.NotificationEvent;
-import com.coradio.rotation.domain.model.ScrobbleTrack;
-import com.coradio.rotation.domain.port.out.scrobbler.ScrobbleEventPublisher;
+import com.coradio.rotation.domain.model.event.ScrobbleTrack;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.ObjectMapper;
+
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 @Service
 @Slf4j
+@RequiredArgsConstructor
 public class ScrobbleService {
 
-    private final ScrobbleEventPublisher publisher;
+    @Value("${notification.stream}")
+    private String DESTINATION;
 
-    public ScrobbleService(ScrobbleEventPublisher publisher) {
-        this.publisher = publisher;
-    }
+    private final OutboxService outboxService;
+
+    private final ObjectMapper objectMapper;
 
     public void publish(
             NotificationEvent eventType,
@@ -29,15 +35,22 @@ public class ScrobbleService {
             Instant playedAt
     ) {
         log.debug("Sending event {} to scrobblers. trackId: {}", eventType, trackId);
-        publisher.publish(eventType,
-                playedAt,
-                eventType == NotificationEvent.NOW_PLAYING ? playedAt.plus(duration, ChronoUnit.SECONDS) : null,
-                new ScrobbleTrack(
+
+        String payload = objectMapper.writeValueAsString(new ScrobbleTrack(
                         trackId,
                         artist,
                         title,
                         album,
                         duration
                 ));
+
+        outboxService.enqueue(//if expired no posting
+                UUID.randomUUID(),
+                eventType.name(),
+                DESTINATION,
+                payload,
+                playedAt,
+                eventType == NotificationEvent.NOW_PLAYING ? playedAt.plus(duration, ChronoUnit.SECONDS) : null
+        );
     }
 }

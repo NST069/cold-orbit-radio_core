@@ -2,6 +2,7 @@ package com.coradio.notification.infrastructure.in.redis;
 
 import com.coradio.notification.domain.enums.EventType;
 import com.coradio.notification.domain.model.StreamEvent;
+import com.coradio.notification.infrastructure.out.redis.RedisEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
