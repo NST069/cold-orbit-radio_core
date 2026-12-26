@@ -6,9 +6,6 @@ let ready = false
 let me = null
 
 async function start() {
-    client.on('error', (err) => {
-        logger.error('[TDLIB ERROR]', err)
-    })
 
     me = await client.invoke({
         '@type': 'getMe'

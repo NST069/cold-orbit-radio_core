@@ -1,6 +1,6 @@
 services:
   tgate:
-    image: cor-tgate:1.0.0
+    image: cor-tgate:1.1.0
     container_name: cor-tgate
     restart: unless-stopped
     env_file: .env
@@ -44,8 +44,8 @@ services:
       retries: 3
       start_period: 40s
     volumes:
-      - ./config/nostr/relays.json:/app/config/nostr/relays.json:ro
-      - ./secrets/nostr/private-key:/run/secrets/nostr-private-key:ro
+      - ./shared/config/nostr/relays.json:/app/config/nostr/relays.json:ro
+      - ./shared/config/nostr/nostr-private-key:/run/secrets/nostr-private-key:ro
     networks:
       - cornet
     

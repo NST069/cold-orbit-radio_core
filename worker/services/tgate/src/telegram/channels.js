@@ -1,18 +1,33 @@
 const client = require('./client')
 
+const logger = require('../services/logger')
+
 async function getChannelByUsername(username) {
-    const normalized = username.replace('@', '')
+    const normalized = username.trim().replace(/^@/, '')
 
-    const channel = await client.invoke({
-        '@type': 'searchPublicChat',
-        username: normalized
-    })
+    console.log('Searching public chat:', { username,  normalized  })
 
-    return {
-        id: channel.id,
-        title: channel.title,
-        username: normalized,
-        type: channel.type?.['@type'] || null
+    try {
+        const channel = await client.invoke({
+            '@type': 'searchPublicChat',
+            username: normalized
+        })
+
+        return {
+            id: channel.id,
+            title: channel.title,
+            username: normalized,
+            type: channel.type?.['@type'] || null
+        }
+    } catch (err) {
+        logger.error('searchPublicChat failed:', {
+            username: normalized,
+            message: err.message,
+            code: err.code,
+            stack: err.stack
+        })
+
+        throw err
     }
 }
 
