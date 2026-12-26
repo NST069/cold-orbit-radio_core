@@ -53,44 +53,90 @@ async function downloadFile(
     }
 }
 
-async function download(
-    fileId
-) {
-    logger.info("download started")
+async function download(fileId) {
+    logger.info({ fileId }, 'Download started')
+
     const downloaded = await client.invoke({
-        '_': 'downloadFile',
+        '@type': 'downloadFile',
         file_id: fileId,
         priority: 1
     })
 
+    logger.info({
+        fileId: downloaded.id,
+        size: downloaded.size,
+        expectedSize: downloaded.expected_size,
+        local: downloaded.local,
+        remote: downloaded.remote
+    }, 'TDLib download request accepted')
+
     const file = await waitForFile(fileId)
 
     return {
-        fileId: fileId,
+        fileId,
         path: file.local.path,
         size: file.size
     }
-
 }
 
+
 async function waitForFile(fileId) {
-    for (let i = 0; i < 50; i++) {
+    const timeoutMs = 60_000
+    const intervalMs = 500
+    const startGraceMs = 2_000
+
+    const startedAt = Date.now()
+    let lastState = null
+
+    while (Date.now() - startedAt < timeoutMs) {
         const file = await client.invoke({
             '@type': 'getFile',
             file_id: fileId
         })
 
-        if (file.local?.is_downloading_completed) {
+        const local = file.local
+
+        lastState = {
+            fileId: file.id,
+            size: file.size,
+            expectedSize: file.expected_size,
+            path: local?.path,
+            canBeDownloaded: local?.can_be_downloaded,
+            isDownloadingActive: local?.is_downloading_active,
+            isDownloadingCompleted: local?.is_downloading_completed,
+            downloadedSize: local?.downloaded_size
+        }
+
+        if (local?.is_downloading_completed) {
+            logger.info({
+                fileId,
+                size: file.size
+            }, 'File download completed')
+
             return file
         }
 
-        await new Promise(r => setTimeout(r, 200))
+        if (
+            local?.is_downloading_active === false &&
+            Date.now() - startedAt >= startGraceMs
+        ) {
+            logger.error(lastState, 'File download stopped unexpectedly')
+
+            throw new Error(
+                `File ${fileId} download stopped before completion`
+            )
+        }
+
+        await new Promise(resolve =>
+            setTimeout(resolve, intervalMs)
+        )
     }
 
-    logger.error("File download timeout")
+    logger.error(lastState, 'File download timeout')
 
-    throw new Error("File download timeout")
+    throw new Error(`File ${fileId} download timeout`)
 }
+
 
 async function removeFile(fileId) {
     logger.info({ fileId }, 'Removing file')

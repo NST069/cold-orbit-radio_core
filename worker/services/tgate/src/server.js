@@ -4,6 +4,7 @@ const Fastify = require('fastify')
 const path = require('path')
 
 const runtime = require('./telegram/runtime')
+const { initializeChannel } = require('./telegram/initializeChannel')
 
 const logger = require('./services/logger')
 
@@ -67,6 +68,9 @@ async function bootstrap() {
         await runtime.start()
 
         const port = Number(process.env.PORT || 3000)
+
+        const channelId = await initializeChannel()
+        logger.debug(`Initialized channel ${process.env.TELEGRAM_CHANNEL_NAME}. channelId ${channelId}. Valid=${process.env.TELEGRAM_CHANNEL_ID == channelId}`)
 
         await app.listen({
             port,
