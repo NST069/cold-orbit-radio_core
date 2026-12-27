@@ -11,15 +11,6 @@ tdl.setLogMessageCallback(4, (verbosityLevel, message) => {
         verbosityLevel,
         message
     }, 'TDLib internal log')
-
-    if (
-        /error|failed|cancel|timeout|connection/i.test(message)
-    ) {
-        logger.error({
-            verbosityLevel,
-            message
-        }, 'TDLib possible download failure')
-    }
 })
 
 const client = tdl.createClient({

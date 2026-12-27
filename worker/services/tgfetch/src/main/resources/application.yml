@@ -61,10 +61,10 @@ storage:
 
 analyzer:
   request:
-    stream: track-analysis-requests
+    stream: cor.events.analyzer.incoming.v1
     event-type: TRACK_ANALYSIS_REQUESTED
   response:
-    stream: track-analysis-status
+    stream: cor.events.tgfetch.incoming.v1
     event-type: TRACK_ANALYSIS_STATUS_CHANGED
     consumer-group: tgfetch-service
     consumer-name: tgfetch-1
