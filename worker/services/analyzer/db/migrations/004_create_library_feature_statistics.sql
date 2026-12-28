@@ -1,0 +1,24 @@
+CREATE TABLE library_feature_statistics (
+    feature_name VARCHAR(64) PRIMARY KEY,
+    track_count INTEGER NOT NULL,
+    min_value DOUBLE PRECISION NOT NULL,
+    p05 DOUBLE PRECISION NOT NULL,
+    p10 DOUBLE PRECISION NOT NULL,
+    q1 DOUBLE PRECISION NOT NULL,
+    median DOUBLE PRECISION NOT NULL,
+    q3 DOUBLE PRECISION NOT NULL,
+    p90 DOUBLE PRECISION NOT NULL,
+    p95 DOUBLE PRECISION NOT NULL,
+    max_value DOUBLE PRECISION NOT NULL,
+    calculated_at TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE library_statistics_state (
+    id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    requested_version BIGINT NOT NULL DEFAULT 0,
+    calculated_version BIGINT NOT NULL DEFAULT 0,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO library_statistics_state (id)
+VALUES (1);

@@ -5,7 +5,9 @@ import com.coradio.rotation.domain.context.NowPlayingStateContext;
 import com.coradio.rotation.domain.model.TrackInfo;
 import com.coradio.rotation.domain.context.RecentTracksStateContext;
 import com.coradio.rotation.domain.model.TrackQueueItem;
-import com.coradio.rotation.domain.port.out.dj.TrackSelectionStrategy;
+import com.coradio.rotation.domain.model.TrackSelectionResult;
+import com.coradio.rotation.domain.model.strategy.SelectedTrack;
+import com.coradio.rotation.domain.port.out.strategy.TrackSelectionStrategy;
 import com.coradio.rotation.domain.port.out.persistence.TrackCatalogPort;
 import com.coradio.rotation.domain.port.out.persistence.TrackQueueRepositoryPort;
 import org.junit.jupiter.api.Test;
@@ -73,13 +75,19 @@ class FillQueueServiceTest {
         TrackInfo track1 = new TrackInfo(UUID.randomUUID(), "Artist 1", "Title 1", "", 180, "track1.mp3", null);
         TrackInfo track2 = new TrackInfo(UUID.randomUUID(), "Artist 2", "Title 2", "", 200, "track2.mp3", null);
 
+        TrackSelectionResult selectionResult = new TrackSelectionResult(
+                List.of(new SelectedTrack(track1, null), new SelectedTrack(track2, null)),
+                false,
+                null
+        );
+
         when(trackQueueRepository.countQueued()).thenReturn(3);
         when(properties.targetSize()).thenReturn(5);
         when(trackCatalogPort.findPlayableTracks()).thenReturn(new ArrayList<>(List.of(track1, track2)));
         when(trackQueueRepository.findActiveTrackIds()).thenReturn(List.of());
         when(nowPlayingStateContext.getCurrentTrack()).thenReturn(null);
         when(recentTracksStateContext.getRecentTrackIds(2)).thenReturn(Set.of());
-        when(trackSelectionStrategy.selectTracks(anyList(), any(), eq(2), anySet())).thenReturn(List.of(track1, track2));
+        when(trackSelectionStrategy.selectTracks(anyList(), any(), eq(2), anySet())).thenReturn(selectionResult);
 
         service.fillQueue();
 
@@ -92,13 +100,15 @@ class FillQueueServiceTest {
         TrackInfo trackB = new TrackInfo(UUID.randomUUID(), "B", "B", "", 180, "b.mp3", null);
         TrackInfo trackC = new TrackInfo(UUID.randomUUID(), "C", "C", "", 180, "c.mp3", null);
 
+        TrackSelectionResult selectionResult = new TrackSelectionResult(List.of(), false, null);
+
         when(trackQueueRepository.countQueued()).thenReturn(0);
         when(properties.targetSize()).thenReturn(5);
         when(trackCatalogPort.findPlayableTracks()).thenReturn(new ArrayList<>(List.of(trackA, trackB, trackC)));
         when(trackQueueRepository.findActiveTrackIds()).thenReturn(List.of(trackB.id()));
         when(nowPlayingStateContext.getCurrentTrack()).thenReturn(null);
         when(recentTracksStateContext.getRecentTrackIds(2)).thenReturn(Set.of());
-        when(trackSelectionStrategy.selectTracks(anyList(), any(), anyInt(), anySet())).thenReturn(List.of());
+        when(trackSelectionStrategy.selectTracks(anyList(), any(), anyInt(), anySet())).thenReturn(selectionResult);
 
         service.fillQueue();
 
@@ -119,16 +129,19 @@ class FillQueueServiceTest {
     void fillQueue_strategyReturnsEmptyList_shouldDoNothing() {
         TrackInfo track = new TrackInfo(UUID.randomUUID(), "Artist", "Title", "", 180, "track.mp3", null);
 
+        TrackSelectionResult selectionResult = new TrackSelectionResult(List.of(), false, null);
+
         when(trackQueueRepository.countQueued()).thenReturn(0);
         when(properties.targetSize()).thenReturn(5);
         when(trackCatalogPort.findPlayableTracks()).thenReturn(new ArrayList<>(List.of(track)));
         when(trackQueueRepository.findActiveTrackIds()).thenReturn(List.of());
         when(nowPlayingStateContext.getCurrentTrack()).thenReturn(null);
         when(recentTracksStateContext.getRecentTrackIds(1)).thenReturn(Set.of());
-        when(trackSelectionStrategy.selectTracks(anyList(), any(), anyInt(), anySet())).thenReturn(List.of());
+        when(trackSelectionStrategy.selectTracks(anyList(), any(), anyInt(), anySet())).thenReturn(selectionResult);
 
         service.fillQueue();
 
         verify(trackQueueRepository, never()).save(any());
     }
+
 }

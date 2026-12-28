@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class IcecastStateContextTest {
 
-    private final IcecastStateContext context = new IcecastStateContext();
+    private final RadioInfoStateContext context = new RadioInfoStateContext();
 
     @Test
     void shouldConvertToDto() {

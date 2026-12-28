@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	app "cor-dj/internal/application/strategy"
@@ -16,16 +17,25 @@ type strategyResponse struct {
 	Name           string         `json:"name"`
 	Description    string         `json:"description"`
 	ValidForTracks int            `json:"validForTracks"`
+	Mood           domain.Mood    `json:"mood"`
 	Filters        domain.Filters `json:"filters"`
 }
 
 type StrategyGenerator struct {
-	client *Client
+	client               *Client
+	statisticsRepository app.LibraryStatisticsRepository
+	logger               *slog.Logger
 }
 
-func NewStrategyGenerator(client *Client) *StrategyGenerator {
+func NewStrategyGenerator(
+	client *Client,
+	statisticsRepository app.LibraryStatisticsRepository,
+	logger *slog.Logger,
+) *StrategyGenerator {
 	return &StrategyGenerator{
-		client: client,
+		client:               client,
+		statisticsRepository: statisticsRepository,
+		logger:               logger,
 	}
 }
 
@@ -41,9 +51,21 @@ func (g *StrategyGenerator) Generate(
 		)
 	}
 
-	prompt, err := loadPrompt("strategy.md")
+	statistics, err := g.statisticsRepository.Find(ctx)
 	if err != nil {
-		return domain.Strategy{}, fmt.Errorf("load strategy prompt: %w", err)
+		return domain.Strategy{}, fmt.Errorf("load library statistics: %w", err)
+	}
+
+	if statistics == nil {
+		return domain.Strategy{}, fmt.Errorf("library statistics not found")
+	}
+
+	prompt, err := renderPrompt(
+		"strategy.tmpl",
+		newStrategyPromptData(*statistics),
+	)
+	if err != nil {
+		return domain.Strategy{}, fmt.Errorf("render strategy prompt: %w", err)
 	}
 
 	personality, err := loadPrompt("personality.md")
@@ -52,6 +74,11 @@ func (g *StrategyGenerator) Generate(
 	}
 
 	strategySystemPrompt := personality + "\n\n" + prompt
+
+	g.logger.Info(
+		"sending strategy prompt",
+		"system_prompt", strategySystemPrompt,
+	)
 
 	content, err := g.client.Complete(
 		ctx,
@@ -88,6 +115,7 @@ func (g *StrategyGenerator) Generate(
 		Name:           strings.TrimSpace(generated.Name),
 		Description:    strings.TrimSpace(generated.Description),
 		ValidForTracks: generated.ValidForTracks,
+		Mood:           generated.Mood,
 		Filters:        generated.Filters,
 	}
 

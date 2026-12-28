@@ -1,6 +1,6 @@
 package com.coradio.rotation.application.service;
 
-import com.coradio.rotation.domain.context.IcecastStateContext;
+import com.coradio.rotation.domain.context.RadioInfoStateContext;
 import com.coradio.rotation.domain.port.in.SyncIcecastStatusUseCase;
 import com.coradio.rotation.domain.port.out.icecast.IcecastClientPort;
 import lombok.RequiredArgsConstructor;
@@ -12,11 +12,11 @@ public class SyncIcecastStatusService implements SyncIcecastStatusUseCase {
 
     private final IcecastClientPort icecastClientPort;
 
-    private final IcecastStateContext icecastStateContext;
+    private final RadioInfoStateContext radioInfoStateContext;
 
     @Override
     public void sync() {
-        icecastStateContext.setStationInfo(icecastClientPort.fetchStationInfo());
+        radioInfoStateContext.setStationInfo(icecastClientPort.fetchStationInfo());
     }
 
 }

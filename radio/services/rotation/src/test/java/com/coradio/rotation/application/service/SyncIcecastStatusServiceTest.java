@@ -1,6 +1,6 @@
 package com.coradio.rotation.application.service;
 
-import com.coradio.rotation.domain.context.IcecastStateContext;
+import com.coradio.rotation.domain.context.RadioInfoStateContext;
 import com.coradio.rotation.domain.context.StationInfo;
 import com.coradio.rotation.domain.port.out.icecast.IcecastClientPort;
 import org.junit.jupiter.api.Test;
@@ -23,7 +23,7 @@ class SyncIcecastStatusServiceTest {
     private IcecastClientPort icecastClientPort;
 
     @Mock
-    private IcecastStateContext icecastStateContext;
+    private RadioInfoStateContext radioInfoStateContext;
 
     @InjectMocks
     private SyncIcecastStatusService service;
@@ -47,8 +47,8 @@ class SyncIcecastStatusServiceTest {
         service.sync();
 
         verify(icecastClientPort).fetchStationInfo();
-        verify(icecastStateContext).setStationInfo(stationInfo);
-        verifyNoMoreInteractions(icecastClientPort, icecastStateContext);
+        verify(radioInfoStateContext).setStationInfo(stationInfo);
+        verifyNoMoreInteractions(icecastClientPort, radioInfoStateContext);
     }
 
     @Test
@@ -61,6 +61,6 @@ class SyncIcecastStatusServiceTest {
         assertThatThrownBy(service::sync).isSameAs(ex);
 
         verify(icecastClientPort).fetchStationInfo();
-        verifyNoInteractions(icecastStateContext);
+        verifyNoInteractions(radioInfoStateContext);
     }
 }

@@ -35,6 +35,9 @@ public class DjStrategyEntity {
     @Column(name = "description", nullable = false)
     private String description;
 
+    @Column(name = "mood")
+    private String mood;
+
     @Column(name = "valid_for_tracks", nullable = false)
     private Integer validForTracks;
 

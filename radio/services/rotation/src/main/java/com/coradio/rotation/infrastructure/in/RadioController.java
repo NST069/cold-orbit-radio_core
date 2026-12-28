@@ -1,8 +1,8 @@
 package com.coradio.rotation.infrastructure.in;
 
 import com.coradio.rotation.application.dto.response.NowPlayingResponse;
-import com.coradio.rotation.domain.context.RecentTrack;
 import com.coradio.rotation.application.dto.response.RadioInfoResponse;
+import com.coradio.rotation.domain.context.RecentTrack;
 import com.coradio.rotation.domain.port.in.LastPlayedUseCase;
 import com.coradio.rotation.domain.port.in.RadioInfoUseCase;
 import lombok.RequiredArgsConstructor;
