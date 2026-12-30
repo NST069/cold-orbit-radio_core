@@ -2,7 +2,7 @@ package com.coradio.rotation.application.service;
 
 import com.coradio.rotation.application.dto.response.NowPlayingResponse;
 import com.coradio.rotation.application.dto.response.RadioInfoResponse;
-import com.coradio.rotation.domain.context.IcecastStateContext;
+import com.coradio.rotation.domain.context.RadioInfoStateContext;
 import com.coradio.rotation.domain.context.NowPlayingStateContext;
 import com.coradio.rotation.domain.port.in.RadioInfoUseCase;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +16,7 @@ public class RadioInfoService implements RadioInfoUseCase {
 
     private final NowPlayingStateContext nowPlayingStateContext;
 
-    private final IcecastStateContext icecastStateContext;
+    private final RadioInfoStateContext radioInfoStateContext;
 
     @Override
     public NowPlayingResponse getNowPlaying() {
@@ -25,7 +25,7 @@ public class RadioInfoService implements RadioInfoUseCase {
 
     @Override
     public RadioInfoResponse getRadioInfo() {
-        return icecastStateContext.toDto();
+        return radioInfoStateContext.toDto();
     }
 
 }

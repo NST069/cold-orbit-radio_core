@@ -14,6 +14,7 @@ public class DjStrategyMapper {
                 .id(strategy.id())
                 .name(strategy.name())
                 .description(strategy.description())
+                .mood(strategy.mood())
                 .validForTracks(strategy.validForTracks())
                 .tracksRemaining(strategy.tracksRemaining())
                 .filters(strategy.filters())
@@ -27,6 +28,7 @@ public class DjStrategyMapper {
                 entity.getId(),
                 entity.getName(),
                 entity.getDescription(),
+                entity.getMood(),
                 entity.getValidForTracks(),
                 entity.getTracksRemaining(),
                 entity.getFilters(),

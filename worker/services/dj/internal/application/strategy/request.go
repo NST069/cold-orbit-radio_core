@@ -1,13 +1,16 @@
 package strategy
 
+import domain "cor-dj/internal/domain/strategy"
+
 type StrategyRequest struct {
 	RequestID string         `json:"requestId"`
 	Context   RequestContext `json:"context"`
 }
 
 type RequestContext struct {
-	CurrentStrategy *CurrentStrategy `json:"currentStrategy,omitempty"`
-	RecentTracks    []TrackMetrics   `json:"recentTracks,omitempty"`
+	CurrentStrategy *CurrentStrategy          `json:"currentStrategy,omitempty"`
+	RecentTracks    []TrackMetrics            `json:"recentTracks,omitempty"`
+	LibraryStats    *domain.LibraryStatistics `json:"libraryStats,omitempty"`
 }
 
 type CurrentStrategy struct {

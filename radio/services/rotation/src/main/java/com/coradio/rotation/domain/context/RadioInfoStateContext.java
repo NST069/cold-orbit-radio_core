@@ -9,9 +9,11 @@ import java.time.Instant;
 @Component
 @Getter
 @Setter
-public class IcecastStateContext {
+public class RadioInfoStateContext {
 
     private volatile StationInfo stationInfo;
+
+    private volatile String mood;
 
     private Instant updatedAt;
 
@@ -33,7 +35,8 @@ public class IcecastStateContext {
                     stationInfo.listeners() == null ? 0 : stationInfo.listeners(),
                     stationInfo.peakListeners() == null ? 0 : stationInfo.peakListeners(),
                     stationInfo.currentSong() == null || stationInfo.currentSong().isBlank() ? "No song played" : stationInfo.currentSong(),
-                    stationInfo.streamStarted().toString()
+                    stationInfo.streamStarted().toString(),
+                    mood
             );
         else return new RadioInfoResponse(
                 "Cold Orbit Radio",
@@ -43,7 +46,8 @@ public class IcecastStateContext {
                 0,
                 0,
                 "No song played",
-                null
+                null,
+                mood
         );
     }
 }

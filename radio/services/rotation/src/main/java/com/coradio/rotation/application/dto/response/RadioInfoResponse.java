@@ -8,6 +8,7 @@ public record RadioInfoResponse(
         int listeners,
         int peakListeners,
         String currentSong,
-        String streamStart
+        String streamStart,
+        String mood
 ) {
 }

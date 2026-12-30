@@ -22,6 +22,9 @@ from cor_analyzer.infrastructure.redis.analysis_request_publisher import RedisAn
 from cor_analyzer.application.services.retry_scheduler import RetryScheduler
 from cor_analyzer.application.services.schedule_missing_analyses import ScheduleMissingAnalyses
 from cor_analyzer.application.services.missing_analysis_scheduler import MissingAnalysisScheduler
+from cor_analyzer.infrastructure.postgres.postgres_library_statistics_repository import PostgresLibraryStatisticsRepository
+from cor_analyzer.application.services.library_statistics_worker import LibraryStatisticsWorker
+from cor_analyzer.application.services.library_statistics_service import LibraryStatisticsService
 
 from cor_analyzer.infrastructure.s3.s3_audio_storage import S3AudioStorage
 from cor_analyzer.infrastructure.s3.s3_connection import S3Connection
@@ -153,6 +156,26 @@ class Container:
             daemon=True,
         )
 
+        self.library_statistics_repository = PostgresLibraryStatisticsRepository(
+            connection=self.postgres,
+        )
+
+        self.library_statistics_service = LibraryStatisticsService(
+            repository=self.library_statistics_repository,
+        )
+
+        self.library_statistics_worker = LibraryStatisticsWorker(
+            service=self.library_statistics_service,
+            interval_seconds=60,
+        )
+
+        self.library_statistics_thread = Thread(
+            target=self.library_statistics_worker.run,
+            args=(self.scheduler_stop_event,),
+            name="library-statistics-worker",
+            daemon=True,
+        )
+
     def open(self) -> None:
         self.postgres.open()
         self.run_migrations()
@@ -167,6 +190,7 @@ class Container:
 
         self.scheduler_thread.start()
         self.missing_analysis_scheduler_thread.start()
+        self.library_statistics_thread.start()
         self.outbox_thread.start()
 
     def close(self) -> None:
@@ -179,6 +203,9 @@ class Container:
 
         if self.missing_analysis_scheduler_thread.is_alive():
             self.missing_analysis_scheduler_thread.join(timeout=10)
+
+        if self.library_statistics_thread.is_alive():
+            self.library_statistics_thread.join(timeout=10)
 
         if self.outbox_thread.is_alive():
             self.outbox_thread.join(timeout=10)

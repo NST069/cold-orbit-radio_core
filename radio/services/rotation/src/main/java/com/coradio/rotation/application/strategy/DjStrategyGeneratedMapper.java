@@ -15,6 +15,7 @@ public class DjStrategyGeneratedMapper {
                 generated.strategyId(),
                 generated.name(),
                 generated.description(),
+                generated.mood(),
                 generated.validForTracks(),
                 generated.validForTracks(),
                 generated.filters(),
