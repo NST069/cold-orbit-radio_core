@@ -52,6 +52,7 @@ public class DjStrategyGeneratedHandler implements DjStrategyGeneratedHandlerPor
                 generated.strategyId(),
                 generated.name(),
                 generated.description(),
+                generated.mood(),
                 actualValidForTracks,
                 generated.filters()
         );

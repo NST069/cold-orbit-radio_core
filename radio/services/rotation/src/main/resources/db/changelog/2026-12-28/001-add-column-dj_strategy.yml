@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: add-column-dj_strategy
+      author: NiKryukov
+      changes:
+        - addColumn:
+            tableName: dj_strategy
+            columns:
+              - column:
+                  name: mood
+                  type: varchar(32)

@@ -7,6 +7,7 @@ public record DjStrategy(
         UUID id,
         String name,
         String description,
+        String mood,
         int validForTracks,
         int tracksRemaining,
         DjStrategyFilters filters,

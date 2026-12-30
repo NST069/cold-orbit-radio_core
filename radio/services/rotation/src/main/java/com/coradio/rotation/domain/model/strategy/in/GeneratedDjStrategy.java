@@ -8,6 +8,7 @@ public record GeneratedDjStrategy(
         UUID strategyId,
         String name,
         String description,
+        String mood,
         int validForTracks,
         DjStrategyFilters filters
 ) {

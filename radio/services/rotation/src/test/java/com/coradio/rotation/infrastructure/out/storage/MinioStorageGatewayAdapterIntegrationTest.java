@@ -25,7 +25,7 @@ class MinioStorageGatewayAdapterIntegrationTest {
 
     @Container
     static GenericContainer<?> minio =
-            new GenericContainer<>("minio/minio:latest")
+            new GenericContainer<>("pgsty/minio:latest")
                     .withExposedPorts(9000)
                     .withEnv("MINIO_ROOT_USER", "minioadmin")
                     .withEnv("MINIO_ROOT_PASSWORD", "minioadmin")

@@ -16,6 +16,7 @@ import (
 	"cor-dj/internal/config"
 	"cor-dj/internal/infrastructure/llm"
 	"cor-dj/internal/infrastructure/postgres"
+	postgreslibrarystatistics "cor-dj/internal/infrastructure/postgres/library_statistics"
 	postgrespost "cor-dj/internal/infrastructure/postgres/post"
 	postgresstrategy "cor-dj/internal/infrastructure/postgres/strategy"
 	postgresstrategyhistory "cor-dj/internal/infrastructure/postgres/strategy_history"
@@ -106,7 +107,19 @@ func run(logger *slog.Logger) error {
 
 	//Strategy
 	//strategyGenerator := llm.NewFakeStrategyGenerator()
-	strategyGenerator := llm.NewStrategyGenerator(llmClient)
+	libraryStatisticsRepository, err := postgreslibrarystatistics.NewRepository(
+		pgPool,
+		"public",
+	)
+	if err != nil {
+		cancel()
+		return fmt.Errorf("create library statistics repository: %w", err)
+	}
+	strategyGenerator := llm.NewStrategyGenerator(
+		llmClient,
+		libraryStatisticsRepository,
+		logger,
+	)
 
 	strategyPublisher := redisclient.NewStrategyPublisher(
 		redis,

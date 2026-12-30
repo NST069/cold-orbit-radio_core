@@ -11,6 +11,7 @@ type Strategy struct {
 	Name           string  `json:"name"`
 	Description    string  `json:"description"`
 	ValidForTracks int     `json:"validForTracks"`
+	Mood           Mood    `json:"mood"`
 	Filters        Filters `json:"filters"`
 }
 
@@ -27,8 +28,12 @@ func (s Strategy) Validate() error {
 		return fmt.Errorf("strategy description is required")
 	}
 
-	if s.ValidForTracks <= 0 {
-		return fmt.Errorf("validForTracks must be positive")
+	if s.ValidForTracks < 6 || s.ValidForTracks > 12 {
+		return fmt.Errorf("validForTracks must be between 6 and 12")
+	}
+
+	if !s.Mood.IsValid() {
+		return fmt.Errorf("invalid strategy mood: %q", s.Mood)
 	}
 
 	ranges := map[string]*Range{

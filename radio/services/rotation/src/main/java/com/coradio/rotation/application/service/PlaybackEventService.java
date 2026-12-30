@@ -1,5 +1,6 @@
 package com.coradio.rotation.application.service;
 
+import com.coradio.rotation.domain.context.RadioInfoStateContext;
 import com.coradio.rotation.domain.port.in.dj.DjStrategyStartedUseCase;
 import com.coradio.rotation.domain.model.TrackInfo;
 import com.coradio.rotation.application.dto.request.LiquidsoapRequest;
@@ -44,6 +45,8 @@ public class PlaybackEventService implements PlaybackEventUseCase {
 
     private final DjStrategyStartedUseCase djStrategyStartedService;
 
+    private final RadioInfoStateContext radioInfoStateContext;
+
     @Override
     public void handleLiquidsoapEvent(LiquidsoapRequest request) {
 
@@ -86,21 +89,27 @@ public class PlaybackEventService implements PlaybackEventUseCase {
         trackStatsStateContext.incrementPlayCount(trackInfo.id());
 
         if (queueItem.strategyId() != null) {
-            boolean isStarted = djStrategyRepository.markStarted(queueItem.strategyId(), playedAt);
-            if(isStarted){
-                djStrategyStartedService.publish(new DjStrategyStartedEvent(
-                        UUID.randomUUID(),
-                        queueItem.strategyId(),
-                        playedAt,
-                        new TrackInfoSnapshot(
-                                trackInfo.id(),
-                                trackInfo.artist(),
-                                trackInfo.title(),
-                                trackInfo.album()
-                        )
-                ));
-            }
-        }
+            djStrategyRepository.findById(queueItem.strategyId())
+                    .ifPresent(strategy -> {
+                        boolean isStarted = djStrategyRepository.markStarted(strategy.id(), playedAt);
+
+                        if (isStarted) {
+                            djStrategyStartedService.publish(new DjStrategyStartedEvent(
+                                    UUID.randomUUID(),
+                                    strategy.id(),
+                                    playedAt,
+                                    new TrackInfoSnapshot(
+                                            trackInfo.id(),
+                                            trackInfo.artist(),
+                                            trackInfo.title(),
+                                            trackInfo.album()
+                                    )
+                            ));
+
+                            radioInfoStateContext.setMood(strategy.mood());
+                        }
+                    });
+        } else radioInfoStateContext.setMood(null);
 
         scrobbleService.publish(NotificationEvent.NOW_PLAYING,
                 trackInfo.id(),

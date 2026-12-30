@@ -1,8 +1,8 @@
 package com.coradio.rotation.infrastructure.in;
 
 import com.coradio.rotation.application.dto.response.NowPlayingResponse;
-import com.coradio.rotation.domain.context.RecentTrack;
 import com.coradio.rotation.application.dto.response.RadioInfoResponse;
+import com.coradio.rotation.domain.context.RecentTrack;
 import com.coradio.rotation.domain.port.in.LastPlayedUseCase;
 import com.coradio.rotation.domain.port.in.RadioInfoUseCase;
 import org.junit.jupiter.api.Test;
@@ -76,7 +76,8 @@ class RadioControllerTest {
                 3,
                 12,
                 "KTRSS - ATLAS",
-                "2026-07-23T20:27:12Z"
+                "2026-07-23T20:27:12Z",
+                "dreamy"
         );
 
         when(radioInfoService.getRadioInfo()).thenReturn(response);
@@ -90,7 +91,8 @@ class RadioControllerTest {
                 .andExpect(jsonPath("$.url").value("http://localhost:8000/radio.mp3"))
                 .andExpect(jsonPath("$.currentSong").value("KTRSS - ATLAS"))
                 .andExpect(jsonPath("$.listeners").value(3))
-                .andExpect(jsonPath("$.peakListeners").value(12));
+                .andExpect(jsonPath("$.peakListeners").value(12))
+                .andExpect(jsonPath("$.mood").value("dreamy"));
 
         verify(radioInfoService).getRadioInfo();
         verifyNoMoreInteractions(radioInfoService);

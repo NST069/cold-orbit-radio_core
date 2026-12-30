@@ -200,6 +200,13 @@ class PostgresAnalysisRepository(AnalysisRepository):
                         f"{result.track_file_id}"
                     )
 
+                conn.execute("""
+                            UPDATE library_statistics_state
+                            SET requested_version = requested_version + 1,
+                                updated_at = NOW()
+                            WHERE id = 1
+                        """)
+
                 self._insert_status_event(conn, event)
 
     def fail_analysis(
