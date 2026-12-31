@@ -1,80 +1,76 @@
-# Cold Orbit Radio (core)
+# Cold Orbit Radio — Backend & Infrastructure
 
-This repository contains the core Node.js components used to integrate Liquidsoap with a small radio/streaming manager. The code generates a Liquidsoap script, runs Liquidsoap, communicates with it over the built-in telnet API and keeps a simple queue of tracks.
+Backend и инфраструктурная часть Cold Orbit Radio. Продукт состоит из трёх контуров на отдельных VPS и отдельного frontend-репозитория.
 
-Quick list of core files
+## Репозитории продукта
 
-- `server.js` — application entry point; starts track processing and stream manager
-- `streamManager.js` — generates Liquidsoap script, starts Liquidsoap, pushes tracks and polls current track
-- `util/LiquidSoapClient.js` — telnet client for sending Liquidsoap server commands
-- `liquidsoap/radio_template.liq` — Liquidsoap script template used by the program
-- `tracks.js` — track database and queue management
+- **Backend:** этот репозиторий — `NST069/cold-orbit-radio_core`.
+- **Frontend:** [NST069/cold-orbit-radio](https://github.com/NST069/cold-orbit-radio).
 
-Prerequisites
+## Архитектура
 
-- Node.js (14+ recommended)
-- Liquidsoap installed and available on PATH
-- FFmpeg installed (used by Liquidsoap output)
-- Optional: Icecast server if you stream externally
-
-Environment variables
-
-- `LIQUIDSOAP_PWD` — password used by the Liquidsoap script for the Icecast mount point
-
-Add a `.env` file in the project root with:
-
-```
-LIQUIDSOAP_PWD=secret_password
+```mermaid
+flowchart LR
+    DATA["cor-data<br/>PostgreSQL / Redis"]
+    WORKER["cor-worker<br/>TGate / TGFetch / Analyzer<br/>cor-dj / cor-notification"]
+    RADIO["cor-radio<br/>Rotation / Liquidsoap<br/>Icecast / Nginx"]
+    WEB["Frontend"]
+    DATA <--> WORKER
+    DATA <--> RADIO
+    WORKER <--> RADIO
+    WEB -->|REST API| RADIO
+    WEB -->|Audio stream| RADIO
+    WEB -->|DJ Feed| NOSTR["Nostr relays"]
+    WORKER --> NOSTR
 ```
 
-How it works (high level)
+Подробные схемы, связи, сервисы и event contracts: **[docs/](docs/README.md)**. GitHub отображает Mermaid в Markdown.
 
-1. The app generates a Liquidsoap script from `liquidsoap/radio_template.liq` and writes it to the configured Liquidsoap script directory.
-2. It starts Liquidsoap with that script.
-3. It uses Liquidsoap's telnet server (port 1234 by default) to query queue length and the currently playing track and to push tracks into Liquidsoap's request queue.
-4. `streamManager.js` polls Liquidsoap periodically to detect track changes and moves the queue accordingly.
+## Контуры
 
-Run (development)
+- `data/` — PostgreSQL 16, Redis 8, pgAdmin, RedisInsight.
+- `worker/` — Telegram integration, ingestion, audio analysis, AI DJ, notifications.
+- `radio/` — Rotation, Liquidsoap, Icecast, Nginx и генератор Liquidsoap config.
 
-1. Install dependencies:
+## Структура репозитория
 
-```cmd
-npm install
+```text
+.
+├── data/infra/                # data contour Compose and configs
+├── worker/infra/              # worker contour Compose and configs
+├── worker/services/           # TGate, TGFetch, Analyzer, DJ, Notification
+├── radio/infra/               # radio contour Compose and configs
+├── radio/services/            # Rotation and Liquidsoap Generator
+├── docs/                      # shared product architecture docs
+├── generate-ssl.sh
+└── setup-ssl.sh
 ```
 
-2. Create `.env` with `LIQUIDSOAP_PWD`.
+## Основные технологии
 
-3. Start the server:
+- PostgreSQL 16 и Redis 8.
+- Java 21 / Spring Boot для Rotation и Notification.
+- Kotlin 2.2 / Spring Boot для TGFetch.
+- Go 1.27 для `cor-dj`.
+- Python 3.12 / Essentia для Analyzer.
+- Node.js 24 / Fastify / TDLib для TGate.
+- Liquidsoap 2.4.2, Icecast и Nginx.
+- Redis Streams для асинхронных межсервисных событий.
 
-```cmd
-node server.js
-```
+## Инфраструктурные принципы
 
-This will call `run()` from `tracks.js` then `init()` from `streamManager.js` which generates the Liquidsoap script and starts Liquidsoap.
+- Сервисы каждого контура объединены локальной Docker bridge network `cornet`.
+- Между VPS используется WireGuard; одинаковое имя Docker network на двух хостах не создаёт общую сеть.
+- Telegram proxies используются на `cor-worker` и `cor-radio` на уровне deployment.
+- Объектное хранилище подключается через S3-compatible API.
+- Секреты передаются через environment/secrets и не должны попадать в git.
 
-Per-file documentation
+## Deployment
 
-See `docs/` for file-level docs:
+Compose-файлы находятся в `data/infra/`, `worker/infra/`, `radio/infra/`. Перед запуском подготовить соответствующий `.env` на каждом хосте по `.env.example`, проверить secrets, WireGuard connectivity, storage endpoint и порядок старта зависимостей.
 
-- `docs/LiquidSoapClient.md` — telnet client API and examples
-- `docs/radio_template.liq.md` — Liquidsoap script template and registered telnet functions
-- `docs/server.md` — what `server.js` does and how startup flows
-- `docs/streamManager.md` — stream manager responsibilities, polling logic and configuration
- - `docs/tracks.md` — track fetching, queue management and exported API from `tracks.js`
- - `docs/LiquidSoapClient.md` — telnet client API and examples
- - `docs/radio_template.liq.md` — Liquidsoap script template and registered telnet functions
- - `docs/server.md` — what `server.js` does and how startup flows
- - `docs/streamManager.md` — stream manager responsibilities, polling logic and configuration
+Этот README описывает архитектуру и конфигурацию репозитория, а не подтверждённое runtime-состояние VPS. См. [docs/SERVICES.md](docs/SERVICES.md) и [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Troubleshooting notes
+## Security
 
-- If Liquidsoap fails to start, check that the `liquidsoap` binary is in PATH and that the script path is writable.
-- Liquidsoap logs are written to `liquidsoap/liquidsoap.log` (the script generation replaces the `{LOG}` token with an absolute path).
-- On non-Linux platforms `streamManager.js` uses a Windows-style script path; if running on Linux adjust `LIQUIDSOAP_SCRIPT_DIR` accordingly.
-
-Contact / next steps
-
-If you want per-file tests or a `tracks.js` doc, tell me and I will add them.
-
----
-Last updated: 2025-10-29
+Не коммитить `.env`, Telegram session data, Nostr private keys, SMTP credentials, S3 keys или другие secrets. В документации использовать только имена параметров, никогда реальные значения.
