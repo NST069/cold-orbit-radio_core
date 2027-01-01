@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,6 +41,9 @@ type PostgresConfig struct {
 }
 
 type LLMConfig struct {
+	Enabled  bool   `yaml:"enabled"`
+	Cooldown string `yaml:"cooldown"`
+
 	Provider string `yaml:"provider"`
 	BaseURL  string `yaml:"base_url"`
 	APIKey   string `yaml:"api_key"`
@@ -58,6 +62,23 @@ func Load(path string) (*Config, error) {
 	var cfg Config
 	if err := yaml.Unmarshal([]byte(expanded), &cfg); err != nil {
 		return nil, fmt.Errorf("parse config: %w", err)
+	}
+
+	if value, exists := os.LookupEnv("LLM_ENABLED"); exists {
+		enabled, err := strconv.ParseBool(value)
+		if err != nil {
+			return nil, fmt.Errorf("invalid LLM_ENABLED: %w", err)
+		}
+
+		cfg.LLM.Enabled = enabled
+	}
+
+	if value, exists := os.LookupEnv("LLM_COOLDOWN"); exists {
+		cfg.LLM.Cooldown = value
+	}
+
+	if strings.TrimSpace(cfg.LLM.Cooldown) == "" {
+		cfg.LLM.Cooldown = "30m"
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -79,11 +100,6 @@ func (c *Config) Validate() error {
 		"postgres.database":    c.Postgres.Database,
 		"postgres.username":    c.Postgres.Username,
 		"postgres.schema":      c.Postgres.Schema,
-		"llm.provider":         c.LLM.Provider,
-		"llm.base_url":         c.LLM.BaseURL,
-		"llm.api_key":          c.LLM.APIKey,
-		"llm.model":            c.LLM.Model,
-		"llm.timeout":          c.LLM.Timeout,
 	}
 
 	for name, value := range required {
@@ -117,6 +133,30 @@ func (c *Config) Validate() error {
 
 	if _, err := time.ParseDuration(c.App.ShutdownTimeout); err != nil {
 		return fmt.Errorf("invalid app.shutdown_timeout: %w", err)
+	}
+
+	if _, err := time.ParseDuration(c.LLM.Cooldown); err != nil {
+		return fmt.Errorf("invalid llm.cooldown: %w", err)
+	}
+
+	if c.LLM.Enabled {
+		llmRequired := map[string]string{
+			"llm.provider": c.LLM.Provider,
+			"llm.base_url": c.LLM.BaseURL,
+			"llm.api_key":  c.LLM.APIKey,
+			"llm.model":    c.LLM.Model,
+			"llm.timeout":  c.LLM.Timeout,
+		}
+
+		for name, value := range llmRequired {
+			if strings.TrimSpace(value) == "" {
+				missing = append(missing, name)
+			}
+		}
+
+		if _, err := time.ParseDuration(c.LLM.Timeout); err != nil {
+			return fmt.Errorf("invalid llm.timeout: %w", err)
+		}
 	}
 
 	return nil
