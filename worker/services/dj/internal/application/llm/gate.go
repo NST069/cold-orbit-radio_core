@@ -59,20 +59,18 @@ func (g *Gate) Check(
 	}
 
 	if active {
-		var retryAt *time.Time
+		var retryAtValue *int64
 
 		if remaining > 0 {
-			value := time.Now().Add(remaining).UTC()
-			retryAt = &value
+			value := time.Now().Add(remaining).UTC().UnixMilli()
+			retryAtValue = &value
 		}
-
-		var retryAtValue = retryAt.UnixMilli()
 
 		return &domain.Failure{
 			Type:    domain.FailureTypeRateLimit,
 			Code:    domain.FailureCodeRateLimit,
 			Message: "LLM provider quota cooldown is active",
-		}, &retryAtValue, nil
+		}, retryAtValue, nil
 	}
 
 	return nil, nil, nil

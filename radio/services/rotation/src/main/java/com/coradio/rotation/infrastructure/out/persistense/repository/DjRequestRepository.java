@@ -98,12 +98,12 @@ public interface DjRequestRepository extends JpaRepository<DjRequestEntity, UUID
             request.updatedAt = :completedAt
         WHERE request.requestId = :requestId
           AND request.requestType = :requestType
-          AND request.status = :expectedStatus
+          AND request.status IN :expectedStatuses
         """)
     int completeRequest(
             UUID requestId,
             DjRequestType requestType,
-            DjRequestStatus expectedStatus,
+            List<DjRequestStatus> expectedStatuses,
             DjRequestStatus targetStatus,
             String errorType,
             String errorCode,
@@ -123,13 +123,13 @@ public interface DjRequestRepository extends JpaRepository<DjRequestEntity, UUID
             request.updatedAt = :updatedAt
         WHERE request.requestId = :requestId
           AND request.requestType = :requestType
-          AND request.status = :expectedStatus
+          AND request.status IN :expectedStatuses
           AND request.retryCount < request.maxRetries
         """)
     int scheduleRetry(
             UUID requestId,
             DjRequestType requestType,
-            DjRequestStatus expectedStatus,
+            List<DjRequestStatus> expectedStatuses,
             DjRequestStatus retryStatus,
             Instant retryAt,
             String errorType,

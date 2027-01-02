@@ -149,7 +149,7 @@ public class DjRequestAdapter implements DjRequestRepositoryPort {
     public int completeRequest(
             UUID requestId,
             DjRequestType requestType,
-            DjRequestStatus expectedStatus,
+            List<DjRequestStatus> expectedStatuses,
             DjRequestStatus targetStatus,
             String errorType,
             String errorCode,
@@ -159,7 +159,7 @@ public class DjRequestAdapter implements DjRequestRepositoryPort {
         return repository.completeRequest(
                 requestId,
                 requestType,
-                expectedStatus,
+                expectedStatuses,
                 targetStatus,
                 errorType,
                 errorCode,
@@ -172,6 +172,7 @@ public class DjRequestAdapter implements DjRequestRepositoryPort {
     public int scheduleRetry(
             UUID requestId,
             DjRequestType requestType,
+            List<DjRequestStatus> expectedStatuses,
             Instant retryAt,
             String errorType,
             String errorCode,
@@ -181,7 +182,7 @@ public class DjRequestAdapter implements DjRequestRepositoryPort {
         return repository.scheduleRetry(
                 requestId,
                 requestType,
-                DjRequestStatus.WAITING_RESPONSE,
+                expectedStatuses,
                 DjRequestStatus.RETRY_WAIT,
                 retryAt,
                 errorType,

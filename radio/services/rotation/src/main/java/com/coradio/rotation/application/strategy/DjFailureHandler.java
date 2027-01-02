@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -25,6 +26,11 @@ public class DjFailureHandler implements DjFailureHandlerPort {
 
     @Value("${dj.retry-delay}")
     private Duration retryDelay;
+
+    private static final List<DjRequestStatus> ACCEPTED_STATUSES = List.of(
+            DjRequestStatus.QUEUED,
+            DjRequestStatus.WAITING_RESPONSE
+    );
 
     @Transactional
     @Override
@@ -40,7 +46,7 @@ public class DjFailureHandler implements DjFailureHandlerPort {
 
         DjRequest request = optionalRequest.get();
 
-        if (request.requestType() != requestType || request.status() != DjRequestStatus.WAITING_RESPONSE) {
+        if (request.requestType() != requestType || !ACCEPTED_STATUSES.contains(request.status())) {
             log.warn(
                     "DJ failure ignored: requestId={}, requestType={}, status={}",
                     event.requestId(),
@@ -58,6 +64,7 @@ public class DjFailureHandler implements DjFailureHandlerPort {
             updated = djRequestRepository.scheduleRetry(
                     event.requestId(),
                     requestType,
+                    ACCEPTED_STATUSES,
                     decision.retryAt(),
                     event.error().type(),
                     event.error().code(),
@@ -68,7 +75,7 @@ public class DjFailureHandler implements DjFailureHandlerPort {
             updated = djRequestRepository.completeRequest(
                     event.requestId(),
                     requestType,
-                    DjRequestStatus.WAITING_RESPONSE,
+                    ACCEPTED_STATUSES,
                     DjRequestStatus.FAILED,
                     event.error().type(),
                     event.error().code(),

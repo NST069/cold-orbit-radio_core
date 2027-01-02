@@ -44,7 +44,7 @@ public interface DjRequestRepositoryPort {
     int completeRequest(
             UUID requestId,
             DjRequestType requestType,
-            DjRequestStatus expectedStatus,
+            List<DjRequestStatus> expectedStatuses,
             DjRequestStatus targetStatus,
             String errorType,
             String errorCode,
@@ -55,6 +55,7 @@ public interface DjRequestRepositoryPort {
     int scheduleRetry(
             UUID requestId,
             DjRequestType requestType,
+            List<DjRequestStatus> expectedStatuses,
             Instant retryAt,
             String errorType,
             String errorCode,

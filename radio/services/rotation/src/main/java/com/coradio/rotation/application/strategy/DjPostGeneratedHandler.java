@@ -10,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -18,13 +19,18 @@ public class DjPostGeneratedHandler implements DjPostGeneratedHandlerPort {
 
     private final DjRequestRepositoryPort djRequestRepository;
 
+    private static final List<DjRequestStatus> ACCEPTED_STATUSES = List.of(
+            DjRequestStatus.QUEUED,
+            DjRequestStatus.WAITING_RESPONSE
+    );
+
     @Override
     @Transactional
     public void handle(DjPostGeneratedEvent event) {
         int updated = djRequestRepository.completeRequest(
                 event.requestId(),
                 DjRequestType.POST,
-                DjRequestStatus.WAITING_RESPONSE,
+                ACCEPTED_STATUSES,
                 DjRequestStatus.SUCCEEDED,
                 null,
                 null,

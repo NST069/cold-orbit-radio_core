@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +27,11 @@ public class DjStrategyGeneratedHandler implements DjStrategyGeneratedHandlerPor
     private final DjStrategyMatchingFilters filters;
     private final DjRequestRepositoryPort djRequestRepository;
 
+    private static final List<DjRequestStatus> ACCEPTED_STATUSES = List.of(
+            DjRequestStatus.QUEUED,
+            DjRequestStatus.WAITING_RESPONSE
+    );
+
     @Transactional
     public void handle(DjStrategyGeneratedEvent event) {
         Instant completedAt = Instant.now();
@@ -33,7 +39,7 @@ public class DjStrategyGeneratedHandler implements DjStrategyGeneratedHandlerPor
         int completed = djRequestRepository.completeRequest(
                 event.requestId(),
                 DjRequestType.STRATEGY,
-                DjRequestStatus.WAITING_RESPONSE,
+                ACCEPTED_STATUSES,
                 DjRequestStatus.SUCCEEDED,
                 null,
                 null,
