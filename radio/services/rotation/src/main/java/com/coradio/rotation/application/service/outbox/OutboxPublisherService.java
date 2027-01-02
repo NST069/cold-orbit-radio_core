@@ -19,6 +19,7 @@ public class OutboxPublisherService {
 
     private final OutboxRepositoryPort outboxRepository;
     private final OutboxEventPublisher eventPublisher;
+    private final OutboxPublicationService publicationService;
 
     @Scheduled(fixedDelayString = "${rotation.outbox.publish-interval:1000}")
     public void publishPendingEvents() {
@@ -28,7 +29,7 @@ public class OutboxPublisherService {
         for (OutboxEvent event : events) {
             try {
                 eventPublisher.publish(event);
-                outboxRepository.markPublished(event.id(), Instant.now());
+                publicationService.markPublished(event);
 
                 log.debug("Published outbox event {}", event.eventId());
             } catch (Exception exception) {

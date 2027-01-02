@@ -11,5 +11,5 @@ public interface OutboxRepositoryPort {
 
     List<OutboxEvent> findUnpublished(int limit);
 
-    void markPublished(UUID id, Instant publishedAt);
+    int markPublished(UUID id, Instant publishedAt);
 }

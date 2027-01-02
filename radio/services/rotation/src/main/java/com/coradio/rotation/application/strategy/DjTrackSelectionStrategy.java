@@ -38,22 +38,25 @@ public class DjTrackSelectionStrategy implements TrackSelectionStrategy {
 
         if (strategy.isEmpty()) {
             log.debug("No DJ strategy available, using harmonic selection");
-            List<SelectedTrack> selected = wrapTracks(
-                    harmonicTrackSelection.selectTracks(candidates, referenceTrack, count, history),
+
+            return new TrackSelectionResult(
+                    selectHarmonic(candidates, referenceTrack, count, history),
+                    true,
                     null
             );
-
-            return new TrackSelectionResult(selected, true, null);
         }
 
         DjStrategy current = strategy.get();
-
         int availableQuota = current.tracksRemaining();
 
         if (availableQuota <= 0) {
             log.debug("DJ strategy {} quota exhausted", current.id());
 
-            return new TrackSelectionResult(List.of(), true, current);
+            return new TrackSelectionResult(
+                    selectHarmonic(candidates, referenceTrack, count, history),
+                    true,
+                    current
+            );
         }
 
         List<TrackInfo> filtered = candidates.stream()
@@ -80,12 +83,13 @@ public class DjTrackSelectionStrategy implements TrackSelectionStrategy {
         );
 
         if (djSelected.isEmpty()) {
-            log.debug(  "DJ strategy {} unavailable for current iteration, using harmonic fallback", current.id()  );
-            List<SelectedTrack> selected = wrapTracks(
-                    harmonicTrackSelection.selectTracks(candidates, referenceTrack, count, history),
-                    null
+            log.debug("DJ strategy {} unavailable for current iteration, using harmonic fallback", current.id());
+
+            return new TrackSelectionResult(
+                    selectHarmonic(candidates, referenceTrack, count, history),
+                    false,
+                    current
             );
-            return new TrackSelectionResult(selected, false, current);
         }
 
         int consumed = djStrategyRepository.consumeTracks(
@@ -94,18 +98,57 @@ public class DjTrackSelectionStrategy implements TrackSelectionStrategy {
         );
 
         if (consumed == 0) {
-            log.debug("DJ strategy {} quota changed concurrently", strategy.get().id());
+            log.debug("DJ strategy {} quota changed concurrently", current.id());
+
             return new TrackSelectionResult(List.of(), false, current);
         }
 
-        boolean requestNewStrategy = consumed >= availableQuota;
+        int remainingQuota = availableQuota - djSelected.size();
+
+        DjStrategy updatedStrategy = new DjStrategy(
+                current.id(),
+                current.name(),
+                current.description(),
+                current.mood(),
+                current.validForTracks(),
+                remainingQuota,
+                current.filters(),
+                current.startedAt(),
+                current.createdAt()
+        );
+
+        boolean requestNewStrategy = remainingQuota == 0;
+
+        log.debug(
+                "DJ strategy {} selected={}, remaining={}, requestNewStrategy={}",
+                current.id(),
+                djSelected.size(),
+                remainingQuota,
+                requestNewStrategy
+        );
 
         return new TrackSelectionResult(
                 wrapTracks(djSelected, current.id()),
                 requestNewStrategy,
-                current
+                updatedStrategy
         );
+    }
 
+    private List<SelectedTrack> selectHarmonic(
+            List<TrackInfo> candidates,
+            TrackInfo referenceTrack,
+            int count,
+            Set<UUID> history
+    ) {
+        return wrapTracks(
+                harmonicTrackSelection.selectTracks(
+                        candidates,
+                        referenceTrack,
+                        count,
+                        history
+                ),
+                null
+        );
     }
 
     private List<SelectedTrack> wrapTracks(

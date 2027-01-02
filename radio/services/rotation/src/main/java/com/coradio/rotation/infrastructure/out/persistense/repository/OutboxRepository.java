@@ -10,13 +10,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-public interface OutboxRepository extends JpaRepository<OutboxEntity, Long> {
+public interface OutboxRepository extends JpaRepository<OutboxEntity, UUID> {
 
     List<OutboxEntity> findByPublishedAtIsNullOrderByCreatedAtAsc(
             Pageable pageable
     );
 
-    @Modifying
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
             UPDATE OutboxEntity e
             SET e.publishedAt = :publishedAt

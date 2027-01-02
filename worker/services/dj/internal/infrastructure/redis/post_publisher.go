@@ -40,7 +40,7 @@ func (p *PostPublisher) Publish(
 	requestID string,
 	post domain.Post,
 ) error {
-	payload := struct {
+	notificationPayload := struct {
 		RequestID string      `json:"requestId"`
 		Post      domain.Post `json:"post"`
 	}{
@@ -48,24 +48,57 @@ func (p *PostPublisher) Publish(
 		Post:      post,
 	}
 
-	encodedPayload, err := json.Marshal(payload)
+	encodedNotificationPayload, err := json.Marshal(notificationPayload)
 	if err != nil {
 		return fmt.Errorf("encode generated post: %w", err)
 	}
 
-	event := map[string]interface{}{
-		"eventId":   requestID,
-		"type":      postGeneratedEvent,
-		"payload":   string(encodedPayload),
-		"createdAt": time.Now().Unix(),
-		"expiresAt": time.Now().Unix() + 600,
+	rotationPayload := struct {
+		RequestID string `json:"requestId"`
+		Status    string `json:"status"`
+	}{
+		RequestID: requestID,
+		Status:    "ok",
 	}
 
-	if err := p.client.XAdd(ctx, &goredis.XAddArgs{
-		Stream: p.stream,
-		Values: event,
-	}).Err(); err != nil {
-		return fmt.Errorf("publish generated post: %w", err)
+	encodedRotationPayload, err := json.Marshal(rotationPayload)
+	if err != nil {
+		return fmt.Errorf("encode generated post response: %w", err)
+	}
+
+	now := time.Now()
+
+	notificationEvent := map[string]interface{}{
+		"eventId":   requestID,
+		"type":      postGeneratedEvent,
+		"payload":   string(encodedNotificationPayload),
+		"createdAt": now.Unix(),
+		"expiresAt": now.Unix() + 600,
+	}
+
+	rotationEvent := map[string]interface{}{
+		"eventId":   requestID,
+		"type":      postGeneratedEvent,
+		"payload":   string(encodedRotationPayload),
+		"createdAt": now.Unix(),
+		"expiresAt": now.Unix() + 600,
+	}
+
+	_, err = p.client.TxPipelined(ctx, func(pipe goredis.Pipeliner) error {
+		pipe.XAdd(ctx, &goredis.XAddArgs{
+			Stream: p.stream,
+			Values: notificationEvent,
+		})
+
+		pipe.XAdd(ctx, &goredis.XAddArgs{
+			Stream: p.responseStream,
+			Values: rotationEvent,
+		})
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("publish generated post events: %w", err)
 	}
 
 	return nil

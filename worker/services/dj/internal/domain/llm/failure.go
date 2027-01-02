@@ -1,7 +1,5 @@
 package llm
 
-import "time"
-
 const (
 	FailureTypeDisabled   = "GENERATION_DISABLED"
 	FailureTypeRateLimit  = "RATE_LIMIT"
@@ -22,7 +20,7 @@ type Failure struct {
 }
 
 type FailureResponse struct {
-	RequestID string     `json:"requestId"`
-	Error     Failure    `json:"error"`
-	RetryAt   *time.Time `json:"retryAt"`
+	RequestID string  `json:"requestId"`
+	Error     Failure `json:"error"`
+	RetryAt   *int64  `json:"retryAt,omitempty"`
 }

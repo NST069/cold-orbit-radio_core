@@ -47,7 +47,7 @@ public class OutboxAdapter implements OutboxRepositoryPort {
 
     @Override
     @Transactional
-    public void markPublished(UUID id, Instant publishedAt) {
-        repository.markPublished(id, publishedAt);
+    public int markPublished(UUID id, Instant publishedAt) {
+        return repository.markPublished(id, publishedAt);
     }
 }

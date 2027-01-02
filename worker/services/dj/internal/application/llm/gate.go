@@ -31,7 +31,7 @@ func NewGate(
 // nil failure означает, что можно обращаться к LLM.
 func (g *Gate) Check(
 	ctx context.Context,
-) (*domain.Failure, *time.Time, error) {
+) (*domain.Failure, *int64, error) {
 	if !g.enabled {
 		return &domain.Failure{
 			Type:    domain.FailureTypeDisabled,
@@ -66,11 +66,13 @@ func (g *Gate) Check(
 			retryAt = &value
 		}
 
+		var retryAtValue = retryAt.UnixMilli()
+
 		return &domain.Failure{
 			Type:    domain.FailureTypeRateLimit,
 			Code:    domain.FailureCodeRateLimit,
 			Message: "LLM provider quota cooldown is active",
-		}, retryAt, nil
+		}, &retryAtValue, nil
 	}
 
 	return nil, nil, nil
@@ -81,7 +83,7 @@ func (g *Gate) Check(
 func (g *Gate) HandleGenerationError(
 	ctx context.Context,
 	err error,
-) (domain.Failure, *time.Time, error) {
+) (domain.Failure, *int64, error) {
 	var providerErr *domain.ProviderError
 
 	if errors.As(err, &providerErr) {
@@ -97,7 +99,7 @@ func (g *Gate) HandleGenerationError(
 				)
 			}
 
-			retryAtValue := time.Now().Add(g.cooldown).UTC()
+			retryAtValue := time.Now().Add(g.cooldown).UTC().UnixMilli()
 
 			return domain.Failure{
 				Type:    domain.FailureTypeRateLimit,

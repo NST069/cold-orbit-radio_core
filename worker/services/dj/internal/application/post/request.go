@@ -1,6 +1,7 @@
 package post
 
 type PostRequest struct {
+	EventID   string `json:"-"`
 	RequestID string `json:"-"`
 
 	PreviousStrategyID          string `json:"previousStrategyId,omitempty"`

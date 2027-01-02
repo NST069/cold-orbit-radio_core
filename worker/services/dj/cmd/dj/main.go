@@ -268,7 +268,7 @@ func run(logger *slog.Logger) error {
 					Message: fmt.Sprintf("strategy not found: %s", payload.StrategyID),
 				}
 
-				if err := postService.Reject(ctx, event.EventID, failure); err != nil {
+				if err := postService.Reject(ctx, payload.RequestID, failure); err != nil {
 					return fmt.Errorf("publish strategy lookup failure: %w", err)
 				}
 
@@ -296,7 +296,8 @@ func run(logger *slog.Logger) error {
 			}
 
 			request := postapp.PostRequest{
-				RequestID:    event.EventID,
+				EventID:      event.EventID,
+				RequestID:    payload.RequestID,
 				StrategyID:   strategy.ID,
 				StrategyName: strategy.Name,
 				Description:  strategy.Description,
@@ -314,6 +315,7 @@ func run(logger *slog.Logger) error {
 			logger.Info(
 				"strategy started event received",
 				"event_id", event.EventID,
+				"request_id", payload.RequestID,
 				"strategy_id", strategy.ID,
 				"previous_strategy_id", request.PreviousStrategyID,
 				"track_id", payload.Track.TrackID,

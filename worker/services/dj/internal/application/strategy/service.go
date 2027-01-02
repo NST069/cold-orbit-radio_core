@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
-	"time"
 
 	llmapp "cor-dj/internal/application/llm"
 	domainllm "cor-dj/internal/domain/llm"
@@ -233,7 +232,7 @@ func (s *Service) publishFailure(
 	ctx context.Context,
 	requestID string,
 	failure domainllm.Failure,
-	retryAt *time.Time,
+	retryAt *int64,
 ) error {
 	response := domainllm.FailureResponse{
 		RequestID: requestID,
