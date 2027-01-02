@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"cor-dj/internal/config"
+
+	domainllm "cor-dj/internal/domain/llm"
 )
 
 const maxResponseSize = 2 * 1024 * 1024
@@ -107,10 +109,9 @@ func (c *Client) Complete(
 	}
 
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return "", fmt.Errorf(
-			"LLM Provider returned HTTP %d: %s",
+		return "", decodeProviderError(
 			response.StatusCode,
-			strings.TrimSpace(string(responseBody)),
+			responseBody,
 		)
 	}
 
@@ -120,11 +121,12 @@ func (c *Client) Complete(
 	}
 
 	if result.Error != nil {
-		return "", fmt.Errorf(
-			"LLM Provider error %d: %s",
-			result.Error.Code,
-			result.Error.Message,
-		)
+		return "", &domainllm.ProviderError{
+			StatusCode: response.StatusCode,
+			Type:       result.Error.Type,
+			Code:       decodeErrorCode(result.Error.Code),
+			Message:    result.Error.Message,
+		}
 	}
 
 	if len(result.Choices) == 0 {
@@ -137,4 +139,41 @@ func (c *Client) Complete(
 	}
 
 	return content, nil
+}
+
+func decodeProviderError(
+	statusCode int,
+	body []byte,
+) error {
+	var response struct {
+		Error openRouterError `json:"error"`
+	}
+
+	_ = json.Unmarshal(body, &response)
+
+	code := decodeErrorCode(response.Error.Code)
+
+	if code == "" && statusCode == http.StatusTooManyRequests {
+		code = "rate_limit_exceeded"
+	}
+
+	return &domainllm.ProviderError{
+		StatusCode: statusCode,
+		Type:       response.Error.Type,
+		Code:       code,
+		Message:    response.Error.Message,
+	}
+}
+
+func decodeErrorCode(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+
+	var stringValue string
+	if err := json.Unmarshal(raw, &stringValue); err == nil {
+		return stringValue
+	}
+
+	return strings.TrimSpace(string(raw))
 }

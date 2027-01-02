@@ -3,6 +3,7 @@ package post
 import (
 	"context"
 
+	domainllm "cor-dj/internal/domain/llm"
 	domain "cor-dj/internal/domain/post"
 )
 
@@ -43,4 +44,11 @@ type PostGenerator interface {
 
 type PostPublisher interface {
 	Publish(ctx context.Context, requestID string, post domain.Post) error
+}
+
+type PostFailurePublisher interface {
+	PublishFailure(
+		ctx context.Context,
+		response domainllm.FailureResponse,
+	) error
 }

@@ -104,21 +104,28 @@ notification:
   stream: cor.events.notification.incoming.v1
 
 dj:
+  response-timeout: 30s
+  retry-delay: 5s
   strategy-request:
     stream: cor.events.dj.incoming.v1
     type: DJ_STRATEGY_REQUESTED
+    max-retries: 5
   strategy-response:
     stream: cor.events.rotation.incoming.v1
     type: DJ_STRATEGY_GENERATED
+    failed-type: DJ_STRATEGY_FAILED
     consumer-group: cor-rotation
     consumer-name: rotation-1
     batch-size: 10
     poll-timeout: 1s
     poll-interval: 1000ms
-    retry-delay: 5s
   strategy-started:
     stream: cor.events.dj.incoming.v1
     type: DJ_STRATEGY_STARTED
+  post-response:
+    stream: cor.events.rotation.incoming.v1
+    type: DJ_POST_GENERATED
+    failed-type: DJ_POST_FAILED
 
 scrobble:
   enabled: true

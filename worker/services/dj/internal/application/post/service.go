@@ -7,27 +7,36 @@ import (
 	"log/slog"
 	"strings"
 
+	llmapp "cor-dj/internal/application/llm"
+	domainllm "cor-dj/internal/domain/llm"
+
 	"github.com/google/uuid"
 )
 
 type Service struct {
-	generator  PostGenerator
-	publisher  PostPublisher
-	repository PostRepository
-	logger     *slog.Logger
+	generator        PostGenerator
+	publisher        PostPublisher
+	failurePublisher PostFailurePublisher
+	repository       PostRepository
+	gate             *llmapp.Gate
+	logger           *slog.Logger
 }
 
 func NewService(
 	generator PostGenerator,
 	publisher PostPublisher,
+	failurePublisher PostFailurePublisher,
 	repository PostRepository,
+	gate *llmapp.Gate,
 	logger *slog.Logger,
 ) *Service {
 	return &Service{
-		generator:  generator,
-		publisher:  publisher,
-		repository: repository,
-		logger:     logger,
+		generator:        generator,
+		publisher:        publisher,
+		failurePublisher: failurePublisher,
+		repository:       repository,
+		gate:             gate,
+		logger:           logger,
 	}
 }
 
@@ -37,22 +46,37 @@ func (s *Service) HandleStrategyStarted(
 ) error {
 	if err := validateRequest(request); err != nil {
 		s.logger.Error("validate post request error",
-			"requestId", request.RequestID,
+			"event_id", request.EventID,
+			"request_id", request.RequestID,
 			"error", err,
 		)
-		return fmt.Errorf("validate post request: %w", err)
+
+		failure := domainllm.Failure{
+			Type:    "INVALID_REQUEST",
+			Code:    "invalid_post_request",
+			Message: err.Error(),
+		}
+
+		return s.publishFailure(
+			ctx,
+			request.RequestID,
+			failure,
+			nil,
+		)
 	}
 
 	s.logger.Info(
 		"strategy change post processing started",
-		"event_id", request.RequestID,
+		"event_id", request.EventID,
+		"request_id", request.RequestID,
 		"strategy_id", request.StrategyID,
 	)
 
-	record, err := s.repository.FindByEventID(ctx, request.RequestID)
+	record, err := s.repository.FindByEventID(ctx, request.EventID)
 	if err != nil {
 		s.logger.Error("find existing post error",
-			"requestId", request.RequestID,
+			"event_id", request.EventID,
+			"request_id", request.RequestID,
 			"error", err,
 		)
 		return fmt.Errorf("find existing post: %w", err)
@@ -61,22 +85,59 @@ func (s *Service) HandleStrategyStarted(
 	var generated domain.Post
 
 	if record == nil {
+		failure, retryAt, err := s.gate.Check(ctx)
+		if err != nil {
+			return fmt.Errorf("check LLM availability: %w", err)
+		}
+
+		if failure != nil {
+			return s.publishFailure(
+				ctx,
+				request.RequestID,
+				*failure,
+				retryAt,
+			)
+		}
+
 		generated, err = s.generator.Generate(ctx, request)
 		if err != nil {
-			s.logger.Error("generate post error",
-				"requestId", request.RequestID,
+			s.logger.Error(
+				"generate post error",
+				"event_id", request.EventID,
+				"request_id", request.RequestID,
 				"error", err,
 			)
-			return fmt.Errorf("generate post: %w", err)
+
+			failure, retryAt, gateErr := s.gate.HandleGenerationError(ctx, err)
+			if gateErr != nil {
+				return fmt.Errorf("handle post generation failure: %w", gateErr)
+			}
+
+			return s.publishFailure(
+				ctx,
+				request.RequestID,
+				failure,
+				retryAt,
+			)
 		}
 
 		if err := generated.Validate(); err != nil {
-			return fmt.Errorf("validate generated post: %w", err)
+			failure, retryAt, gateErr := s.gate.HandleGenerationError(ctx, err)
+			if gateErr != nil {
+				return fmt.Errorf("handle post validation failure: %w", gateErr)
+			}
+
+			return s.publishFailure(
+				ctx,
+				request.RequestID,
+				failure,
+				retryAt,
+			)
 		}
 
 		record, err = s.repository.SaveGenerated(
 			ctx,
-			request.RequestID,
+			request.EventID,
 			request.StrategyID,
 			generated,
 		)
@@ -84,61 +145,54 @@ func (s *Service) HandleStrategyStarted(
 			return fmt.Errorf("save generated post: %w", err)
 		}
 	} else {
-		if record.Status != PostStatusGenerated {
+		switch record.Status {
+		case PostStatusGenerated:
+			generated = record.Post
+			generated.Kind = 1
+			generated.Tags = buildTags(request)
+
+		case PostStatusPublished:
+			s.logger.Info(
+				"post already published",
+				"event_id", request.EventID,
+				"request_id", request.RequestID,
+				"post_id", record.Post.ID,
+			)
+			return nil
+
+		default:
 			return fmt.Errorf(
 				"unexpected post status: %s",
 				record.Status,
 			)
 		}
-
-		generated = record.Post
-		generated.Kind = 1
-		generated.Tags = buildTags(request)
 	}
 
 	s.logger.Info("publishing generated post",
-		"event_id", request.RequestID,
+		"event_id", request.EventID,
+		"request_id", request.RequestID,
 		"post_id", generated.ID,
 		"kind", generated.Kind,
 		"tags", generated.Tags,
 	)
 
-	if record.Status == PostStatusPublished {
-		s.logger.Info(
-			"post already published",
-			"event_id", request.RequestID,
-			"post_id", record.Post.ID,
-		)
-		return nil
-	}
-
-	s.logger.Info("publishing generated post", "event_id", request.RequestID)
 	if err := s.publisher.Publish(
 		ctx,
 		request.RequestID,
 		generated,
 	); err != nil {
 		s.logger.Error("publish generated post error",
-			"requestId", request.RequestID,
+			"event_id", request.EventID,
+			"request_id", request.RequestID,
 			"error", err,
 		)
 		return fmt.Errorf("publish generated post: %w", err)
 	}
 
-	if record.Status != PostStatusGenerated {
-		s.logger.Error("generate post error",
-			"requestId", request.RequestID,
-			"error", err,
-		)
-		return fmt.Errorf(
-			"unexpected post status: %s",
-			record.Status,
-		)
-	}
-
-	if err := s.repository.MarkPublished(ctx, request.RequestID); err != nil {
+	if err := s.repository.MarkPublished(ctx, request.EventID); err != nil {
 		s.logger.Error("mark post as published error",
-			"requestId", request.RequestID,
+			"event_id", request.EventID,
+			"request_id", request.RequestID,
 			"error", err,
 		)
 		return fmt.Errorf("mark post as published: %w", err)
@@ -146,7 +200,8 @@ func (s *Service) HandleStrategyStarted(
 
 	s.logger.Info(
 		"strategy change post published",
-		"event_id", request.RequestID,
+		"event_id", request.EventID,
+		"request_id", request.RequestID,
 		"post_id", record.Post.ID,
 	)
 
@@ -154,6 +209,13 @@ func (s *Service) HandleStrategyStarted(
 }
 
 func validateRequest(request PostRequest) error {
+	if _, err := uuid.Parse(request.EventID); err != nil {
+		return fmt.Errorf(
+			"%w: eventId must be a valid UUID",
+			ErrInvalidRequest,
+		)
+	}
+
 	if _, err := uuid.Parse(request.RequestID); err != nil {
 		return fmt.Errorf(
 			"%w: requestId must be a valid UUID",
@@ -204,4 +266,39 @@ func buildTags(request PostRequest) [][]string {
 	}
 
 	return append(tags, []string{"track", track})
+}
+
+func (s *Service) Reject(
+	ctx context.Context,
+	requestID string,
+	failure domainllm.Failure,
+) error {
+	return s.publishFailure(ctx, requestID, failure, nil)
+}
+
+func (s *Service) publishFailure(
+	ctx context.Context,
+	requestID string,
+	failure domainllm.Failure,
+	retryAt *int64,
+) error {
+	response := domainllm.FailureResponse{
+		RequestID: requestID,
+		Error:     failure,
+		RetryAt:   retryAt,
+	}
+
+	if err := s.failurePublisher.PublishFailure(ctx, response); err != nil {
+		return fmt.Errorf("publish post failure: %w", err)
+	}
+
+	s.logger.Warn(
+		"post generation rejected",
+		"request_id", requestID,
+		"error_type", failure.Type,
+		"error_code", failure.Code,
+		"retry_at", retryAt,
+	)
+
+	return nil
 }

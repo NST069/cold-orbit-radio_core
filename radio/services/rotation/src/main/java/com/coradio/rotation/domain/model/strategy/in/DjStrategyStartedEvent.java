@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 public record DjStrategyStartedEvent(
-        UUID eventId,
+        UUID requestId,
         UUID strategyId,
         Instant startedAt,
         TrackInfoSnapshot track

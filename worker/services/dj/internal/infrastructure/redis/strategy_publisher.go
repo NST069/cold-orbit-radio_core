@@ -9,11 +9,13 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	app "cor-dj/internal/application/strategy"
+	domainllm "cor-dj/internal/domain/llm"
 	domain "cor-dj/internal/domain/strategy"
 )
 
 const (
 	strategyGeneratedEvent = "DJ_STRATEGY_GENERATED"
+	strategyFailedEvent    = "DJ_STRATEGY_FAILED"
 )
 
 type StrategyPublisher struct {
@@ -62,6 +64,33 @@ func (p *StrategyPublisher) Publish(
 		Values: event,
 	}).Err(); err != nil {
 		return fmt.Errorf("publish strategy event: %w", err)
+	}
+
+	return nil
+}
+
+func (p *StrategyPublisher) PublishFailure(
+	ctx context.Context,
+	response domainllm.FailureResponse,
+) error {
+	payload, err := json.Marshal(response)
+	if err != nil {
+		return fmt.Errorf("marshal strategy failure payload: %w", err)
+	}
+
+	event := map[string]interface{}{
+		"eventId":   response.RequestID,
+		"type":      strategyFailedEvent,
+		"payload":   string(payload),
+		"createdAt": time.Now().Unix(),
+		"expiresAt": int64(-1),
+	}
+
+	if err := p.client.XAdd(ctx, &redis.XAddArgs{
+		Stream: p.stream,
+		Values: event,
+	}).Err(); err != nil {
+		return fmt.Errorf("publish strategy failure: %w", err)
 	}
 
 	return nil

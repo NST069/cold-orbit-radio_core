@@ -1,15 +1,20 @@
 package com.coradio.rotation.application.strategy;
 
+import com.coradio.rotation.domain.enums.DjRequestStatus;
+import com.coradio.rotation.domain.enums.DjRequestType;
 import com.coradio.rotation.domain.model.strategy.DjStrategy;
 import com.coradio.rotation.domain.model.strategy.in.DjStrategyGeneratedEvent;
 import com.coradio.rotation.domain.model.strategy.in.GeneratedDjStrategy;
 import com.coradio.rotation.domain.port.in.DjStrategyGeneratedHandlerPort;
+import com.coradio.rotation.domain.port.out.persistence.DjRequestRepositoryPort;
 import com.coradio.rotation.domain.port.out.persistence.DjStrategyRepositoryPort;
 import com.coradio.rotation.domain.port.out.persistence.TrackCatalogPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.time.Instant;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -20,14 +25,34 @@ public class DjStrategyGeneratedHandler implements DjStrategyGeneratedHandlerPor
     private final DjStrategyGeneratedMapper mapper;
     private final TrackCatalogPort trackCatalog;
     private final DjStrategyMatchingFilters filters;
+    private final DjRequestRepositoryPort djRequestRepository;
+
+    private static final List<DjRequestStatus> ACCEPTED_STATUSES = List.of(
+            DjRequestStatus.QUEUED,
+            DjRequestStatus.WAITING_RESPONSE
+    );
 
     @Transactional
     public void handle(DjStrategyGeneratedEvent event) {
-        GeneratedDjStrategy generated = event.strategy();
+        Instant completedAt = Instant.now();
 
-        if (generated.validForTracks() <= 0) {
-            throw new IllegalArgumentException("DJ strategy validForTracks must be positive");
+        int completed = djRequestRepository.completeRequest(
+                event.requestId(),
+                DjRequestType.STRATEGY,
+                ACCEPTED_STATUSES,
+                DjRequestStatus.SUCCEEDED,
+                null,
+                null,
+                null,
+                completedAt
+        );
+
+        if (completed == 0) {
+            log.warn("DJ strategy response ignored: requestId={}, request not waiting for response", event.requestId());
+            return;
         }
+
+        GeneratedDjStrategy generated = event.strategy();
 
         if (djStrategyRepository.findById(generated.strategyId()).isPresent()) {
             log.debug("DJ strategy {} already exists, skipping", generated.strategyId());
@@ -43,10 +68,7 @@ public class DjStrategyGeneratedHandler implements DjStrategyGeneratedHandlerPor
             return;
         }
 
-        int actualValidForTracks = (int) Math.min(
-                generated.validForTracks(),
-                found
-        );
+        int actualValidForTracks = (int) Math.min(generated.validForTracks(), found);
 
         GeneratedDjStrategy adjusted = new GeneratedDjStrategy(
                 generated.strategyId(),
@@ -58,7 +80,6 @@ public class DjStrategyGeneratedHandler implements DjStrategyGeneratedHandlerPor
         );
 
         DjStrategy strategy = mapper.toDomain(adjusted);
-
         djStrategyRepository.save(strategy);
 
         log.info(

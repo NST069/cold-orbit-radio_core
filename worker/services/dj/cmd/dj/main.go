@@ -11,9 +11,11 @@ import (
 	"syscall"
 	"time"
 
+	llmapp "cor-dj/internal/application/llm"
 	postapp "cor-dj/internal/application/post"
 	strategyapp "cor-dj/internal/application/strategy"
 	"cor-dj/internal/config"
+	domainllm "cor-dj/internal/domain/llm"
 	"cor-dj/internal/infrastructure/llm"
 	"cor-dj/internal/infrastructure/postgres"
 	postgreslibrarystatistics "cor-dj/internal/infrastructure/postgres/library_statistics"
@@ -81,6 +83,20 @@ func run(logger *slog.Logger) error {
 
 	redisStreams := redisstreams.NewClient(redis)
 
+	llmAvailabilityStore := redisclient.NewLLMAvailabilityStore(redis)
+
+	llmCooldown, err := time.ParseDuration(cfg.LLM.Cooldown)
+	if err != nil {
+		cancel()
+		return fmt.Errorf("parse LLM cooldown: %w", err)
+	}
+
+	llmGate := llmapp.NewGate(
+		cfg.LLM.Enabled,
+		llmCooldown,
+		llmAvailabilityStore,
+	)
+
 	if err := redisStreams.EnsureConsumerGroup(
 		startupCtx,
 		redisstreams.StreamDJIncoming,
@@ -99,10 +115,16 @@ func run(logger *slog.Logger) error {
 	router := redisstreams.NewRouter()
 
 	//LLM
-	llmClient, err := llm.NewClient(cfg.LLM)
-	if err != nil {
-		cancel()
-		return fmt.Errorf("create LLM client: %w", err)
+	var llmClient *llm.Client
+
+	if cfg.LLM.Enabled {
+		llmClient, err = llm.NewClient(cfg.LLM)
+		if err != nil {
+			cancel()
+			return fmt.Errorf("create LLM client: %w", err)
+		}
+	} else {
+		logger.Warn("LLM generation disabled by configuration")
 	}
 
 	//Strategy
@@ -147,7 +169,9 @@ func run(logger *slog.Logger) error {
 	strategyService := strategyapp.NewService(
 		strategyGenerator,
 		strategyPublisher,
+		strategyPublisher,
 		strategyRepository,
+		llmGate,
 		logger,
 	)
 
@@ -196,6 +220,7 @@ func run(logger *slog.Logger) error {
 	postPublisher := redisclient.NewPostPublisher(
 		redis,
 		redisstreams.StreamNotifications,
+		redisstreams.StreamRotation,
 	)
 
 	postRepository, err := postgrespost.NewRepository(
@@ -210,7 +235,9 @@ func run(logger *slog.Logger) error {
 	postService := postapp.NewService(
 		postGenerator,
 		postPublisher,
+		postPublisher,
 		postRepository,
+		llmGate,
 		logger,
 	)
 
@@ -235,7 +262,17 @@ func run(logger *slog.Logger) error {
 				return fmt.Errorf("find started strategy: %w", err)
 			}
 			if strategy == nil {
-				return fmt.Errorf("strategy not found: %s", payload.StrategyID)
+				failure := domainllm.Failure{
+					Type:    "DEPENDENCY_NOT_FOUND",
+					Code:    "strategy_not_found",
+					Message: fmt.Sprintf("strategy not found: %s", payload.StrategyID),
+				}
+
+				if err := postService.Reject(ctx, payload.RequestID, failure); err != nil {
+					return fmt.Errorf("publish strategy lookup failure: %w", err)
+				}
+
+				return nil
 			}
 
 			previous, err := strategyHistoryRepository.FindLatestExcept(ctx, event.EventID)
@@ -259,7 +296,8 @@ func run(logger *slog.Logger) error {
 			}
 
 			request := postapp.PostRequest{
-				RequestID:    event.EventID,
+				EventID:      event.EventID,
+				RequestID:    payload.RequestID,
 				StrategyID:   strategy.ID,
 				StrategyName: strategy.Name,
 				Description:  strategy.Description,
@@ -277,6 +315,7 @@ func run(logger *slog.Logger) error {
 			logger.Info(
 				"strategy started event received",
 				"event_id", event.EventID,
+				"request_id", payload.RequestID,
 				"strategy_id", strategy.ID,
 				"previous_strategy_id", request.PreviousStrategyID,
 				"track_id", payload.Track.TrackID,

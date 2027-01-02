@@ -9,7 +9,7 @@ import (
 )
 
 type StrategyStartedEvent struct {
-	EventID    string    `json:"eventId"`
+	RequestID  string    `json:"requestId"`
 	StrategyID string    `json:"strategyId"`
 	StartedAt  time.Time `json:"startedAt"`
 	Track      TrackInfo `json:"track"`
@@ -23,16 +23,9 @@ type TrackInfo struct {
 }
 
 func (e StrategyStartedEvent) Validate(envelopeEventID string) error {
-	if e.EventID == "" {
-		return fmt.Errorf("eventId is required")
-	}
 
-	if e.EventID != envelopeEventID {
-		return fmt.Errorf("payload eventId does not match envelope eventId")
-	}
-
-	if _, err := uuid.Parse(e.EventID); err != nil {
-		return fmt.Errorf("invalid eventId: %w", err)
+	if _, err := uuid.Parse(e.RequestID); err != nil {
+		return fmt.Errorf("invalid requestId: %w", err)
 	}
 
 	if _, err := uuid.Parse(e.StrategyID); err != nil {

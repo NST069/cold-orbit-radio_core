@@ -58,7 +58,7 @@ services:
       - cornet
   
   dj:
-    image: cor-dj:1.0.0
+    image: cor-dj:1.0.1
     container_name: cor-dj
     restart: unless-stopped
     env_file: .env
