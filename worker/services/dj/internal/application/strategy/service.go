@@ -8,27 +8,36 @@ import (
 	"log/slog"
 	"strings"
 
+	llmapp "cor-dj/internal/application/llm"
+	domainllm "cor-dj/internal/domain/llm"
+
 	"github.com/google/uuid"
 )
 
 type Service struct {
-	generator  StrategyGenerator
-	publisher  StrategyPublisher
-	repository StrategyRequestRepository
-	logger     *slog.Logger
+	generator        StrategyGenerator
+	publisher        StrategyPublisher
+	failurePublisher StrategyFailurePublisher
+	repository       StrategyRequestRepository
+	gate             *llmapp.Gate
+	logger           *slog.Logger
 }
 
 func NewService(
 	generator StrategyGenerator,
 	publisher StrategyPublisher,
+	failurePublisher StrategyFailurePublisher,
 	repository StrategyRequestRepository,
+	gate *llmapp.Gate,
 	logger *slog.Logger,
 ) *Service {
 	return &Service{
-		generator:  generator,
-		publisher:  publisher,
-		repository: repository,
-		logger:     logger,
+		generator:        generator,
+		publisher:        publisher,
+		failurePublisher: failurePublisher,
+		repository:       repository,
+		gate:             gate,
+		logger:           logger,
 	}
 }
 
@@ -72,21 +81,59 @@ func (s *Service) HandleRequest(
 		return s.publisher.Publish(ctx, request.RequestID, *record.Strategy)
 	}
 
+	failure, retryAt, err := s.gate.Check(ctx)
+	if err != nil {
+		return fmt.Errorf("check LLM availability: %w", err)
+	}
+
+	if failure != nil {
+		return s.publishFailure(
+			ctx,
+			request.RequestID,
+			*failure,
+			retryAt,
+		)
+	}
+
 	generated, err := s.generator.Generate(ctx, request)
 	if err != nil {
-		s.logger.Error("strategy generation failed",
+		s.logger.Error(
+			"strategy generation failed",
 			"request_id", request.RequestID,
 			"error", err,
 		)
-		return fmt.Errorf("generate strategy: %w", err)
+
+		failure, retryAt, gateErr := s.gate.HandleGenerationError(ctx, err)
+		if gateErr != nil {
+			return fmt.Errorf("handle strategy generation failure: %w", gateErr)
+		}
+
+		return s.publishFailure(
+			ctx,
+			request.RequestID,
+			failure,
+			retryAt,
+		)
 	}
 
 	if err := generated.Validate(); err != nil {
-		s.logger.Error("generated strategy validation failed",
+		s.logger.Error(
+			"generated strategy validation failed",
 			"request_id", request.RequestID,
 			"error", err,
 		)
-		return fmt.Errorf("validate generated strategy: %w", err)
+
+		failure, retryAt, gateErr := s.gate.HandleGenerationError(ctx, err)
+		if gateErr != nil {
+			return fmt.Errorf("handle strategy validation failure: %w", gateErr)
+		}
+
+		return s.publishFailure(
+			ctx,
+			request.RequestID,
+			failure,
+			retryAt,
+		)
 	}
 
 	s.logger.Info("strategy generated",
@@ -177,6 +224,33 @@ func validateRequest(request StrategyRequest) error {
 			)
 		}
 	}
+
+	return nil
+}
+
+func (s *Service) publishFailure(
+	ctx context.Context,
+	requestID string,
+	failure domainllm.Failure,
+	retryAt *int64,
+) error {
+	response := domainllm.FailureResponse{
+		RequestID: requestID,
+		Error:     failure,
+		RetryAt:   retryAt,
+	}
+
+	if err := s.failurePublisher.PublishFailure(ctx, response); err != nil {
+		return fmt.Errorf("publish strategy failure: %w", err)
+	}
+
+	s.logger.Warn(
+		"strategy generation rejected",
+		"request_id", requestID,
+		"error_type", failure.Type,
+		"error_code", failure.Code,
+		"retry_at", retryAt,
+	)
 
 	return nil
 }

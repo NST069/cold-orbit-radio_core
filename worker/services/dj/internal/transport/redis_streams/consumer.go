@@ -110,7 +110,16 @@ func (c *Consumer) processMessages(
 			return
 		}
 
-		c.processMessage(ctx, message, handler)
+		if err := c.processMessage(ctx, message, handler); err != nil {
+			c.logger.Error(
+				"failed to process message",
+				"stream", c.stream,
+				"group", c.group,
+				"consumer", c.consumer,
+				"message_id", message.ID,
+				"error", err,
+			)
+		}
 	}
 }
 

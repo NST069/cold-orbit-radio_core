@@ -6,23 +6,32 @@ import (
 	"fmt"
 	"time"
 
+	domainllm "cor-dj/internal/domain/llm"
 	domain "cor-dj/internal/domain/post"
 
 	goredis "github.com/redis/go-redis/v9"
 )
 
+const (
+	postGeneratedEvent = "DJ_POST_GENERATED"
+	postFailedEvent    = "DJ_POST_FAILED"
+)
+
 type PostPublisher struct {
-	client *goredis.Client
-	stream string
+	client         *goredis.Client
+	stream         string
+	responseStream string
 }
 
 func NewPostPublisher(
 	client *goredis.Client,
 	stream string,
+	responseStream string,
 ) *PostPublisher {
 	return &PostPublisher{
-		client: client,
-		stream: stream,
+		client:         client,
+		stream:         stream,
+		responseStream: responseStream,
 	}
 }
 
@@ -31,7 +40,7 @@ func (p *PostPublisher) Publish(
 	requestID string,
 	post domain.Post,
 ) error {
-	payload := struct {
+	notificationPayload := struct {
 		RequestID string      `json:"requestId"`
 		Post      domain.Post `json:"post"`
 	}{
@@ -39,24 +48,84 @@ func (p *PostPublisher) Publish(
 		Post:      post,
 	}
 
-	encodedPayload, err := json.Marshal(payload)
+	encodedNotificationPayload, err := json.Marshal(notificationPayload)
 	if err != nil {
 		return fmt.Errorf("encode generated post: %w", err)
 	}
 
-	event := map[string]interface{}{
+	rotationPayload := struct {
+		RequestID string `json:"requestId"`
+		Status    string `json:"status"`
+	}{
+		RequestID: requestID,
+		Status:    "ok",
+	}
+
+	encodedRotationPayload, err := json.Marshal(rotationPayload)
+	if err != nil {
+		return fmt.Errorf("encode generated post response: %w", err)
+	}
+
+	now := time.Now()
+
+	notificationEvent := map[string]interface{}{
 		"eventId":   requestID,
-		"type":      "DJ_POST_GENERATED",
-		"payload":   string(encodedPayload),
+		"type":      postGeneratedEvent,
+		"payload":   string(encodedNotificationPayload),
+		"createdAt": now.Unix(),
+		"expiresAt": now.Unix() + 600,
+	}
+
+	rotationEvent := map[string]interface{}{
+		"eventId":   requestID,
+		"type":      postGeneratedEvent,
+		"payload":   string(encodedRotationPayload),
+		"createdAt": now.Unix(),
+		"expiresAt": now.Unix() + 600,
+	}
+
+	_, err = p.client.TxPipelined(ctx, func(pipe goredis.Pipeliner) error {
+		pipe.XAdd(ctx, &goredis.XAddArgs{
+			Stream: p.stream,
+			Values: notificationEvent,
+		})
+
+		pipe.XAdd(ctx, &goredis.XAddArgs{
+			Stream: p.responseStream,
+			Values: rotationEvent,
+		})
+
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("publish generated post events: %w", err)
+	}
+
+	return nil
+}
+
+func (p *PostPublisher) PublishFailure(
+	ctx context.Context,
+	response domainllm.FailureResponse,
+) error {
+	payload, err := json.Marshal(response)
+	if err != nil {
+		return fmt.Errorf("marshal post failure payload: %w", err)
+	}
+
+	event := map[string]interface{}{
+		"eventId":   response.RequestID,
+		"type":      postFailedEvent,
+		"payload":   string(payload),
 		"createdAt": time.Now().Unix(),
-		"expiresAt": time.Now().Unix() + 600,
+		"expiresAt": int64(-1),
 	}
 
 	if err := p.client.XAdd(ctx, &goredis.XAddArgs{
-		Stream: p.stream,
+		Stream: p.responseStream,
 		Values: event,
 	}).Err(); err != nil {
-		return fmt.Errorf("publish generated post: %w", err)
+		return fmt.Errorf("publish post failure: %w", err)
 	}
 
 	return nil

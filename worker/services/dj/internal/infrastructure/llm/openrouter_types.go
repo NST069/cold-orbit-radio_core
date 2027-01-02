@@ -1,5 +1,7 @@
 package llm
 
+import "encoding/json"
+
 type chatCompletionRequest struct {
 	Model          string         `json:"model"`
 	Messages       []chatMessage  `json:"messages"`
@@ -27,6 +29,17 @@ type chatCompletionChoice struct {
 }
 
 type openRouterError struct {
-	Code    int    `json:"code"`
-	Message string `json:"message"`
+	Type    string          `json:"type"`
+	Code    json.RawMessage `json:"code"`
+	Message string          `json:"message"`
+}
+
+type providerErrorResponse struct {
+	Error providerErrorBody `json:"error"`
+}
+
+type providerErrorBody struct {
+	Message string          `json:"message"`
+	Type    string          `json:"type"`
+	Code    json.RawMessage `json:"code"`
 }

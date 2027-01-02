@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	domainllm "cor-dj/internal/domain/llm"
 	domain "cor-dj/internal/domain/strategy"
 )
 
@@ -19,6 +20,13 @@ type StrategyPublisher interface {
 		ctx context.Context,
 		requestID string,
 		strategy domain.Strategy,
+	) error
+}
+
+type StrategyFailurePublisher interface {
+	PublishFailure(
+		ctx context.Context,
+		response domainllm.FailureResponse,
 	) error
 }
 

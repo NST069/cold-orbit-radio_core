@@ -1,0 +1,98 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-table-dj_request
+      author: NiKryukov
+      changes:
+        - createTable:
+            tableName: dj_request
+            columns:
+              - column:
+                  name: request_id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_dj_request
+                    nullable: false
+              - column:
+                  name: request_type
+                  type: VARCHAR(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(24)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: JSONB
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: NOW()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMPTZ
+                  defaultValueComputed: NOW()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: outbox_event_id
+                  type: UUID
+              - column:
+                  name: last_sent_at
+                  type: TIMESTAMPTZ
+              - column:
+                  name: retry_at
+                  type: TIMESTAMPTZ
+              - column:
+                  name: response_deadline_at
+                  type: TIMESTAMPTZ
+              - column:
+                  name: expires_at
+                  type: TIMESTAMPTZ
+              - column:
+                  name: retry_count
+                  type: INTEGER
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_retries
+                  type: INTEGER
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_error_type
+                  type: VARCHAR(64)
+              - column:
+                  name: last_error_code
+                  type: VARCHAR(128)
+              - column:
+                  name: last_error_message
+                  type: TEXT
+              - column:
+                  name: completed_at
+                  type: TIMESTAMPTZ
+
+        - sql:
+            sql: >
+              CREATE UNIQUE INDEX uq_dj_request_active_strategy
+              ON dj_request (request_type)
+              WHERE request_type = 'STRATEGY'
+                AND status IN ('QUEUED', 'WAITING_RESPONSE', 'RETRY_WAIT');
+
+        - createIndex:
+            tableName: dj_request
+            indexName: idx_dj_request_retry
+            columns:
+              - column:
+                  name: request_type
+              - column:
+                  name: status
+              - column:
+                  name: retry_at

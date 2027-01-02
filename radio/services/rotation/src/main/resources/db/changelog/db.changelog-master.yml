@@ -21,3 +21,7 @@ databaseChangeLog:
   # 2026-12-28 patch-dj
   - includeAll:
       path: db/changelog/2026-12-28
+
+  # 2027-01-01 issue-96
+  - includeAll:
+      path: db/changelog/2027-01-01

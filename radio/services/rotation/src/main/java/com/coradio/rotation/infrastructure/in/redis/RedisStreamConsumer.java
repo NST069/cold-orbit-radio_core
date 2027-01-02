@@ -1,6 +1,7 @@
 package com.coradio.rotation.infrastructure.in.redis;
 
 import com.coradio.rotation.infrastructure.exception.InvalidRedisEventException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -14,7 +15,6 @@ import org.springframework.data.redis.core.StreamOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
 import java.util.List;
 
 @Component
@@ -25,7 +25,7 @@ public class RedisStreamConsumer {
     private static final String INITIAL_PENDING_OFFSET = "0-0";
 
     private final StringRedisTemplate redisTemplate;
-    private final ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final DjProperties properties;
     private final EventStreamResolver eventStreamResolver;
 
@@ -95,8 +95,11 @@ public class RedisStreamConsumer {
         }
 
         for (MapRecord<String, Object, Object> record : records) {
+            if (!process(record)) {
+                break;
+            }
+
             pendingOffset = record.getId().getValue();
-            process(record);
         }
     }
 
@@ -123,40 +126,28 @@ public class RedisStreamConsumer {
         );
     }
 
-    private void process(MapRecord<String, Object, Object> record) {
+    private boolean process(MapRecord<String, Object, Object> record) {
         try {
             RedisEventEnvelope event = objectMapper.convertValue(
                     record.getValue(),
                     RedisEventEnvelope.class
             );
 
-            log.debug("Got redis event: {}", event);
-
             eventStreamResolver.handle(event);
-
             acknowledgeAndDelete(record);
 
-            log.debug(
-                    "Redis event processed: type={}, id={}",
-                    event.type(),
-                    record.getId()
-            );
+            return true;
 
         } catch (InvalidRedisEventException e) {
-            log.warn(
-                    "Invalid Redis event, deleting: id={}, reason={}",
-                    record.getId(),
-                    e.getMessage()
-            );
+            log.warn("Invalid Redis event, deleting: id={}, reason={}", record.getId(), e.getMessage());
 
             acknowledgeAndDelete(record);
+            return true;
 
         } catch (Exception e) {
-            log.error(
-                    "Redis event processing failed, keeping pending: id={}",
-                    record.getId(),
-                    e
-            );
+            log.error("Redis event processing failed, keeping pending: id={}", record.getId(), e);
+
+            return false;
         }
     }
 
